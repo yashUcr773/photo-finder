@@ -1,0 +1,39 @@
+{
+  "id": "CR-002",
+  "number": 2,
+  "slug": "web-viewer-grouping-video-dedupe-paginat",
+  "title": "Web viewer: grouping, video dedupe, pagination, bookmarks",
+  "source": "chat",
+  "mode": "full",
+  "branch": "cr/002-web-viewer-grouping-video-dedupe-paginat",
+  "base_branch": "cr/001-automation-and-end-to-end-test-suite",
+  "base_sha": "ce993f24f22d57bb0dcabe013c09c2094cdbeabc",
+  "run_dir": ".factory/runs/CR-002-web-viewer-grouping-video-dedupe-paginat",
+  "stage": "spec_approved",
+  "fix_rounds": 0,
+  "locked_tests": {},
+  "created_at": "2026-12-25T21:14:06+00:00",
+  "history": [
+    {
+      "stage": "intake",
+      "at": "2026-12-25T21:14:06+00:00",
+      "note": "created"
+    },
+    {
+      "stage": "mapped",
+      "at": "2026-12-25T21:15:54+00:00",
+      "note": ""
+    },
+    {
+      "stage": "spec_drafted",
+      "at": "2026-12-25T21:21:21+00:00",
+      "note": ""
+    },
+    {
+      "stage": "spec_approved",
+      "at": "2026-12-25T21:22:21+00:00",
+      "note": ""
+    }
+  ],
+  "updated_at": "2026-12-25T21:22:21+00:00"
+}
