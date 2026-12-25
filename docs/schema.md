@@ -10,3 +10,4 @@ Important indexes:
 - `idx_media_hash`: duplicate checks
 - `idx_matches_similarity`: result ranking
 - `idx_matches_media`: report joins
+- `idx_matches_thumbnail`: exact-path check before deleting an unreferenced thumbnail (CR-001, `matches(thumbnail_path)`)
