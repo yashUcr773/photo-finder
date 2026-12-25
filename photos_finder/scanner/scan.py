@@ -93,14 +93,12 @@ def run_scan(
             counters["seen"] += 1
             try:
                 meta = stat_path(path, follow_symlinks=True)
-            except (FileNotFoundError, NotADirectoryError) as exc:
+            except (FileNotFoundError, NotADirectoryError):
                 if path.is_symlink():
-                    # A dangling symlink is a real finding: keep recording it as failed.
-                    _record_stat_failure(db, path, exc)
-                    counters["failed"] += 1
+                    LOGGER.warning("Skipping broken symlink %s", path)
                 else:
                     LOGGER.warning("Skipping vanished path %s", path)
-                    counters["vanished"] += 1
+                counters["vanished"] += 1
                 continue
             except OSError as exc:
                 _record_stat_failure(db, path, exc)

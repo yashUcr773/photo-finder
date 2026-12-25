@@ -70,6 +70,7 @@ CREATE INDEX IF NOT EXISTS idx_media_type ON media(media_type);
 CREATE INDEX IF NOT EXISTS idx_media_hash ON media(hash);
 CREATE INDEX IF NOT EXISTS idx_matches_similarity ON matches(similarity);
 CREATE INDEX IF NOT EXISTS idx_matches_media ON matches(media_id);
+CREATE INDEX IF NOT EXISTS idx_matches_thumbnail ON matches(thumbnail_path);
 CREATE INDEX IF NOT EXISTS idx_checkpoints_worker ON checkpoints(worker_id);
 CREATE INDEX IF NOT EXISTS idx_errors_path ON errors(path);
 """

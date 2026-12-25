@@ -66,26 +66,65 @@ def test_vanished_path_logs_a_warning(
     assert f"Skipping vanished path {env.path('b.jpg')}" in messages
 
 
-def test_dangling_symlink_is_failed_with_a_stat_error_not_vanished(tmp_path: Path) -> None:
+def test_dangling_symlink_is_vanished_with_no_rows(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     env = build_scan_env(tmp_path, {"a.jpg": "me"})
     link = env.root / "dangling.jpg"
     os.symlink(env.root / "missing-target.jpg", link)
 
+    with caplog.at_level(logging.WARNING, logger=scan.LOGGER.name):
+        counters = env.scan()
+
+    assert counters["vanished"] == 1
+    assert counters["failed"] == 0
+    assert counters["seen"] == 2
+    assert counters["pruned"] == 0
+    assert media_status(env.config, link) is None
+    assert query(env.config, "SELECT stage FROM errors WHERE path = ?", (str(link),)) == []
+    messages = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert f"Skipping broken symlink {link}" in messages
+
+    again = env.scan()
+    assert again["pruned"] == 0
+    assert again["vanished"] == 1
+    assert count(env.config, "errors") == 0
+
+
+def test_matched_file_replaced_by_dangling_symlink_is_pruned(tmp_path: Path) -> None:
+    env = build_scan_env(tmp_path, {"a.jpg": "me", "b.jpg": "me"})
+    assert env.scan()["processed"] == 2
+    assert media_status(env.config, env.path("b.jpg")) == "matched"
+
+    env.path("b.jpg").unlink()
+    os.symlink(env.root / "missing-target.jpg", env.path("b.jpg"))
     counters = env.scan()
 
-    assert counters["failed"] == 1
-    assert counters["vanished"] == 0
-    assert counters["seen"] == 2
-    # The link still exists on disk, so its failed row and stat error persist.
-    assert media_status(env.config, link) == "failed"
-    assert counters["pruned"] == 0
-    stages = query(env.config, "SELECT stage FROM errors WHERE path = ?", (str(link),))
-    assert [row["stage"] for row in stages] == ["stat"]
-
+    assert counters["vanished"] == 1
+    assert counters["failed"] == 0
+    assert counters["pruned"] == 1
+    assert media_status(env.config, env.path("b.jpg")) is None
+    assert media_status(env.config, env.path("a.jpg")) == "matched"
     assert env.scan()["pruned"] == 0
-    assert media_status(env.config, link) == "failed"
 
-    link.unlink()
 
-    assert env.scan()["pruned"] == 1
+def test_dangling_directory_symlink_whose_target_returns_leaves_no_stale_row(
+    tmp_path: Path,
+) -> None:
+    env = build_scan_env(tmp_path, {"a.jpg": "me"})
+    target = tmp_path / "external"
+    link = env.root / "External"
+    os.symlink(target, link)
+
+    first = env.scan()
+    assert first["vanished"] == 1
     assert media_status(env.config, link) is None
+
+    target.mkdir()
+    second = env.scan()
+
+    assert second["failed"] == 0
+    assert media_status(env.config, link) is None
+    assert query(env.config, "SELECT path FROM media WHERE scan_status = 'failed'") == []
+    assert count(env.config, "errors") == 0
+    assert count(env.config, "media") == 1

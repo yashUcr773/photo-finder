@@ -20,14 +20,14 @@ LOGGER = logging.getLogger(__name__)
 def _exists(path: Path) -> bool:
     """Return False only when the path is definitely gone.
 
-    A dangling symlink still exists on disk, so it counts as present (os.path.lexists).
-    Any other OSError (for example PermissionError) means present, so nothing is pruned.
-    Uses os.stat directly because Path.exists() differs between Python versions.
+    A dangling symlink counts as gone. Any other OSError (for example PermissionError)
+    means present, so nothing is pruned. Uses os.stat directly because Path.exists()
+    differs between Python versions.
     """
     try:
         os.stat(path)
     except (FileNotFoundError, NotADirectoryError):
-        return os.path.lexists(path)
+        return False
     except OSError:
         return True
     return True
@@ -245,38 +245,57 @@ class Database:
         if not wanted:
             return
         # Compare by resolved location: the same file can be stored under different spellings
-        # (relative vs absolute output_dir, symlinked prefixes). Thumbnail names are unique, so
-        # only rows ending in the candidate's file name can be the same file; resolve just those.
+        # (relative vs absolute output_dir, symlinked prefixes). Candidates with an exact indexed
+        # hit are kept; the rest share one scan of the stored paths (not one scan per candidate).
+        pending: dict[str, Path] = {}
         for candidate in wanted:
             try:
                 target = Path(candidate).resolve()
                 if not (target.is_relative_to(base) and target.is_file()):
                     continue
-                if self._thumbnail_referenced(candidate, target):
+                if self._thumbnail_referenced_exactly(candidate):
                     continue
+                pending[candidate] = target
+            except OSError:
+                LOGGER.warning("Could not delete thumbnail %s", candidate)
+        if not pending:
+            return
+        referenced = self._referenced_targets({os.path.basename(c) for c in pending})
+        for candidate, target in pending.items():
+            if target in referenced:
+                continue
+            try:
                 target.unlink()
             except OSError:
                 LOGGER.warning("Could not delete thumbnail %s", candidate)
 
-    def _thumbnail_referenced(self, candidate: str, target: Path) -> bool:
-        """Return True if any match references target, under any path spelling."""
-        name = os.path.basename(candidate)
-        escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        rows = self.conn.execute(
-            "SELECT DISTINCT thumbnail_path FROM matches"
-            " WHERE thumbnail_path = ? OR thumbnail_path LIKE ? ESCAPE '\\'",
-            (candidate, "%" + escaped),
-        ).fetchall()
-        for row in rows:
+    def _thumbnail_referenced_exactly(self, candidate: str) -> bool:
+        """Return True if a match stores exactly this thumbnail path (uses the index)."""
+        return (
+            self.conn.execute(
+                "SELECT 1 FROM matches WHERE thumbnail_path = ? LIMIT 1", (candidate,)
+            ).fetchone()
+            is not None
+        )
+
+    def _referenced_targets(self, names: set[str]) -> set[Path]:
+        """Resolve stored thumbnail paths whose file name is in names, in a single table scan.
+
+        Thumbnail names are unique, so only rows ending in a candidate's file name can be the
+        same file under another spelling (relative vs absolute, symlinked prefixes).
+        """
+        resolved: set[Path] = set()
+        for row in self.conn.execute(
+            "SELECT DISTINCT thumbnail_path FROM matches WHERE thumbnail_path IS NOT NULL"
+        ):
             stored = row["thumbnail_path"]
-            if stored == candidate:
-                return True
+            if os.path.basename(stored) not in names:
+                continue
             try:
-                if Path(stored).resolve() == target:
-                    return True
+                resolved.add(Path(stored).resolve())
             except OSError:
                 continue
-        return False
+        return resolved
 
     def add_error(self, path: Path, stage: str, message: str) -> None:
         """Record an error."""
