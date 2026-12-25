@@ -1,0 +1,16 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+outputs/
+reference/
+
+# coverage
+coverage/
+.coverage
+.sync-conflict-*
+scan.txt

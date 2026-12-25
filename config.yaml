@@ -1,0 +1,52 @@
+reference_path: reference
+scan_paths: ['/Volumes']
+ignore_paths:
+- /Volumes/Mac Mini SSD/Github/TryStuff/photos-finder/outputs
+output_dir: outputs
+database_path: outputs/database/photos_finder.sqlite
+similarity_threshold: 0.45
+worker_count: 1
+batch_size: 8
+thumbnail_size: 320
+follow_symlinks: true
+skip_network_mounts: true
+image_extensions:
+- .tif
+- .png
+- .gif
+- .tiff
+- .jpg
+- .bmp
+- .jpeg
+- .heif
+- .webp
+- .heic
+raw_extensions:
+- .nef
+- .rw2
+- .cr2
+- .raf
+- .arw
+- .cr3
+- .dng
+- .orf
+video_extensions:
+- .avi
+- .mts
+- .mpg
+- .mp4
+- .m2ts
+- .m4v
+- .mov
+- .webm
+- .mkv
+- .mpeg
+- .ts
+video_sampling:
+  under_1_minute: 1.0
+  under_10_minutes: 2.0
+  under_60_minutes: 5.0
+  over_60_minutes: 10.0
+checkpoint:
+  every_files: 100
+  every_seconds: 30

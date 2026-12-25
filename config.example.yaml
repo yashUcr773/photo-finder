@@ -1,0 +1,61 @@
+reference_path: reference
+scan_paths:
+  - /Users/YOU/Pictures
+ignore_paths: []
+output_dir: outputs
+database_path: outputs/database/photos_finder.sqlite
+similarity_threshold: 0.45
+worker_count: 1
+batch_size: 8
+thumbnail_size: 320
+follow_symlinks: true
+skip_network_mounts: true
+image_extensions:
+  - .jpg
+  - .jpeg
+  - .png
+  - .bmp
+  - .gif
+  - .webp
+  - .heic
+  - .heif
+  - .tiff
+  - .tif
+raw_extensions:
+  - .cr2
+  - .cr3
+  - .nef
+  - .arw
+  - .orf
+  - .raf
+  - .rw2
+  - .dng
+video_extensions:
+  - .mp4
+  - .mov
+  - .m4v
+  - .mkv
+  - .avi
+  - .webm
+  - .mpg
+  - .mpeg
+  - .ts
+  - .mts
+  - .m2ts
+face_detection:
+  det_size: 640
+  reference_det_sizes:
+    - 640
+    - 960
+    - 1280
+  enhance_reference_images: true
+  reference_tile_size: 1800
+  reference_tile_overlap: 0.35
+video_sampling:
+  under_1_minute: 1.0
+  under_10_minutes: 2.0
+  under_60_minutes: 5.0
+  over_60_minutes: 10.0
+checkpoint:
+  every_files: 100
+  every_seconds: 30
