@@ -9,9 +9,45 @@
   "base_branch": "master",
   "base_sha": "0d8b84708bdda588ab96b391bff767f24c399698",
   "run_dir": ".factory/runs/CR-001-automation-and-end-to-end-test-suite",
-  "stage": "tests_written",
+  "stage": "tests_approved",
   "fix_rounds": 0,
-  "locked_tests": {},
+  "locked_tests": {
+    "tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests/conftest.py": "94ea0dd1354e373886910ed93351e75ad6388b1fc2d6604dc931c93b241547ec",
+    "tests/e2e/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests/e2e/test_pipeline.py": "95471b11df0500623cebc77f5ed13aa5af0a5bb0c6880620a0edcdeb6d7e7033",
+    "tests/e2e/test_report_browser.py": "eae0afa6e57914d490083956e674234fec59c6313453561f2e8caeafce39da07",
+    "tests/e2e/test_web_browser.py": "2ee26ba136b5e8b0d2b821301c866b11b944f3be5e32fbb4e0d31b0272b759a1",
+    "tests/helpers/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests/helpers/browser.py": "e0d09f60865f634e6f91bcba3963598bf750adae7fa1e1b91f5230b1d469c331",
+    "tests/helpers/cli.py": "89e1c74a629eccc0a6e3ec5c826287535b7c0a748bd67467e68506d7785817c7",
+    "tests/helpers/db_seed.py": "ba5ac3084a46a1caad8ffa7bd5cddf0399174ef84f043b788ba66ffa074e0a1c",
+    "tests/helpers/fake_engine.py": "a880c64d3fe9a8372496475b8aa8ec3cfa3137195e130daf7f076b3eb9d39caa",
+    "tests/helpers/guards.py": "e4b4dc5bccb29e7aea131a07a3e590eedc58fd571102484278c4c2839439ae47",
+    "tests/helpers/html_tools.py": "389fce3f0d66615aa412ad702738def05c06d608adc50660ea741ef4a5e8ffa8",
+    "tests/helpers/media.py": "4b9c3ed8f9bca2057c8b94f71abd9623842df35563b5bb5a1bb9a92a4d182c20",
+    "tests/helpers/scan_env.py": "dc50e9e9978195df24ebfc78325ea2452ff374a9681c555d6c68c5d889717607",
+    "tests/helpers/web.py": "6104535683e5d88c2f594cfab405f0ece0162c8e7988a5b40d02dc364e3c383f",
+    "tests/test_browser_guard.py": "57e67f6624078bb828415ef7a4210a99aa9dc9c9b2c53575ab13f14f3d104cca",
+    "tests/test_cli.py": "f93108882d3168dac163e9b1beb51f288ab04db22c84e450b3376f4842ddb382",
+    "tests/test_database.py": "d2ba44a2d8e25643984c18f35f0e62ce3c802327b677ed415688253c7e03fc1b",
+    "tests/test_database_lifecycle.py": "d67a712cc244b18ea636dee23a8c6fba74f7b6fc4e4e6fa7d692d85a26f4d2ff",
+    "tests/test_face_engine.py": "86f50d2a2efd90603a4b1743dc5f463848fa3ebb30f48b36b413589b3b7176ef",
+    "tests/test_files.py": "449779892359c256691560c785a1878c4afc7a5b263b26ccb981998193a3db24",
+    "tests/test_helpers.py": "63e75383eb0bfb618d3014cff91f9fa029864424c2fc103c52c15d1bda6f4c79",
+    "tests/test_isolation.py": "ce888ec3f1b3a7372aa557c8e6a50d457ffe29ca3d3ab716bd2716a4957966c3",
+    "tests/test_processor.py": "81b5c4f2835b3dc4d01a70895e2cbcbbed51d297619db7746c3623295b2c23a0",
+    "tests/test_project_config.py": "3afdf55359267a77c523387a8e02f288cb33c91a492c50850d7316db7703c89a",
+    "tests/test_realmodel_smoke.py": "ef839310a57c088d7e53e9a1fb78e95c5162a9645304b97126edde45c22971dd",
+    "tests/test_reference_filtering.py": "85395a7106a5e2344dae5552aee2568c628815fe9014fafd562154efdad74294",
+    "tests/test_reports.py": "13801607dc931006370b2873ccfccfb351842bbc1948d9e7a40baffbf1524537",
+    "tests/test_scan_engine_seam.py": "297883f86d8793a49b18bc8b77e1544a602266f3dc81bc3d69e00976aebc204f",
+    "tests/test_scan_incremental.py": "77ea0c153951120fb7d5ef247d3b032804b25d4c068b156b51e1577d7c883160",
+    "tests/test_scan_match_lifecycle.py": "e6f128b21c791e593a324ba5ff8acdee1a26f6fd3b52b89985c110c437d0676e",
+    "tests/test_scan_pruning.py": "06363a555084f34a91ccf97d51bc0f4f90d24d60e460760ba6672c7c5276301d",
+    "tests/test_test_policy.py": "e13ddf022bed6aac0db62fd88bd961a3726cd100142bd36d099fce10a7931bbb",
+    "tests/test_web_app.py": "ebf90c26973e3504ac7c52380cb481ba5b794cc306a74e4bd23061bb351f4df3"
+  },
   "created_at": "2026-12-25T17:40:28+00:00",
   "history": [
     {
@@ -38,7 +74,17 @@
       "stage": "tests_written",
       "at": "2026-12-25T18:32:09+00:00",
       "note": ""
+    },
+    {
+      "stage": "tests_written",
+      "at": "2026-12-25T19:05:54+00:00",
+      "note": "locked 35 test files"
+    },
+    {
+      "stage": "tests_approved",
+      "at": "2026-12-25T19:05:54+00:00",
+      "note": ""
     }
   ],
-  "updated_at": "2026-12-25T18:32:09+00:00"
+  "updated_at": "2026-12-25T19:05:54+00:00"
 }
