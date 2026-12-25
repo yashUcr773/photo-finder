@@ -9,7 +9,7 @@
   "base_branch": "master",
   "base_sha": "0d8b84708bdda588ab96b391bff767f24c399698",
   "run_dir": ".factory/runs/CR-001-automation-and-end-to-end-test-suite",
-  "stage": "recorded",
+  "stage": "done",
   "fix_rounds": 0,
   "locked_tests": {
     "tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -129,6 +129,11 @@
       "stage": "recorded",
       "at": "2026-12-25T21:04:26+00:00",
       "note": ""
+    },
+    {
+      "stage": "done",
+      "at": "2026-12-25T21:04:26+00:00",
+      "note": "delivered"
     }
   ],
   "updated_at": "2026-12-25T21:04:26+00:00"
