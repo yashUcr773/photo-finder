@@ -1,0 +1,263 @@
+"""SQLite repository layer."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from photos_finder.database.schema import SCHEMA
+
+
+def embedding_to_blob(embedding: np.ndarray) -> bytes:
+    """Serialize a float32 embedding."""
+    return np.asarray(embedding, dtype=np.float32).tobytes()
+
+
+def embedding_from_blob(blob: bytes) -> np.ndarray:
+    """Deserialize a float32 embedding."""
+    return np.frombuffer(blob, dtype=np.float32)
+
+
+class Database:
+    """Small SQLite repository with explicit write operations."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(self.path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript(SCHEMA)
+
+    def close(self) -> None:
+        """Close the connection."""
+        self.conn.close()
+
+    def __enter__(self) -> Database:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
+
+    def upsert_identity(self, name: str, reference_path: Path, embedding: np.ndarray) -> int:
+        """Create or replace a single identity."""
+        self.conn.execute(
+            """
+            INSERT INTO identities (name, reference_path, embedding)
+            VALUES (?, ?, ?)
+            ON CONFLICT(name) DO UPDATE SET
+              reference_path=excluded.reference_path,
+              embedding=excluded.embedding
+            """,
+            (name, str(reference_path), embedding_to_blob(embedding)),
+        )
+        self.conn.commit()
+        row = self.conn.execute("SELECT id FROM identities WHERE name = ?", (name,)).fetchone()
+        return int(row["id"])
+
+    def get_identity(self, name: str = "primary") -> sqlite3.Row | None:
+        """Fetch identity by name."""
+        return self.conn.execute("SELECT * FROM identities WHERE name = ?", (name,)).fetchone()
+
+    def get_media_by_path(self, path: Path) -> sqlite3.Row | None:
+        """Fetch media row by path."""
+        return self.conn.execute("SELECT * FROM media WHERE path = ?", (str(path),)).fetchone()
+
+    def needs_processing(self, path: Path, inode: int, size: int, modified_time: float) -> bool:
+        """Return True if file is new, changed, failed, or incomplete."""
+        row = self.get_media_by_path(path)
+        if row is None:
+            return True
+        unchanged = (
+            row["inode"] == inode
+            and row["size"] == size
+            and abs(float(row["modified_time"] or 0) - modified_time) < 0.0001
+        )
+        return not unchanged or row["scan_status"] in {"failed", "pending"}
+
+    def upsert_media(
+        self,
+        *,
+        path: Path,
+        inode: int | None,
+        device: int | None,
+        size: int | None,
+        modified_time: float | None,
+        media_type: str,
+        status: str,
+        error: str | None = None,
+        duration: float | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        sha256: str | None = None,
+        phash: str | None = None,
+        ahash: str | None = None,
+        dhash: str | None = None,
+    ) -> int:
+        """Insert or update media metadata."""
+        self.conn.execute(
+            """
+            INSERT INTO media (
+              path, inode, device, size, modified_time, hash, phash, ahash, dhash,
+              media_type, duration, width, height, scan_status, error, scanned_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(path) DO UPDATE SET
+              inode=excluded.inode,
+              device=excluded.device,
+              size=excluded.size,
+              modified_time=excluded.modified_time,
+              hash=COALESCE(excluded.hash, media.hash),
+              phash=COALESCE(excluded.phash, media.phash),
+              ahash=COALESCE(excluded.ahash, media.ahash),
+              dhash=COALESCE(excluded.dhash, media.dhash),
+              media_type=excluded.media_type,
+              duration=excluded.duration,
+              width=excluded.width,
+              height=excluded.height,
+              scan_status=excluded.scan_status,
+              error=excluded.error,
+              scanned_at=CURRENT_TIMESTAMP
+            """,
+            (
+                str(path),
+                inode,
+                device,
+                size,
+                modified_time,
+                sha256,
+                phash,
+                ahash,
+                dhash,
+                media_type,
+                duration,
+                width,
+                height,
+                status,
+                error,
+            ),
+        )
+        self.conn.commit()
+        row = self.get_media_by_path(path)
+        if row is None:
+            raise RuntimeError(f"Media row for {path} missing after upsert")
+        return int(row["id"])
+
+    def replace_matches(self, media_id: int, matches: list[dict[str, Any]]) -> None:
+        """Replace matches for a media row."""
+        self.conn.execute("DELETE FROM matches WHERE media_id = ?", (media_id,))
+        self.conn.executemany(
+            """
+            INSERT INTO matches (
+              media_id, identity_id, face_index, bbox, embedding, similarity,
+              timestamp, frame_number, thumbnail_path
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    media_id,
+                    item["identity_id"],
+                    item["face_index"],
+                    json.dumps(item["bbox"]),
+                    embedding_to_blob(item["embedding"]),
+                    item["similarity"],
+                    item.get("timestamp"),
+                    item.get("frame_number"),
+                    item.get("thumbnail_path"),
+                )
+                for item in matches
+            ],
+        )
+        self.conn.commit()
+
+    def add_error(self, path: Path, stage: str, message: str) -> None:
+        """Record an error."""
+        self.conn.execute(
+            "INSERT INTO errors (path, stage, message) VALUES (?, ?, ?)",
+            (str(path), stage, message[:4000]),
+        )
+        self.conn.commit()
+
+    def checkpoint(self, worker_id: str, directory: Path | None, filename: str | None) -> None:
+        """Write a checkpoint row."""
+        self.conn.execute(
+            "INSERT INTO checkpoints (worker_id, directory, filename) VALUES (?, ?, ?)",
+            (worker_id, str(directory) if directory else None, filename),
+        )
+        self.conn.commit()
+
+    def stats(self) -> dict[str, Any]:
+        """Return aggregate database statistics."""
+        media_total = self.conn.execute("SELECT COUNT(*) AS c FROM media").fetchone()["c"]
+        matches_total = self.conn.execute("SELECT COUNT(*) AS c FROM matches").fetchone()["c"]
+        errors_total = self.conn.execute("SELECT COUNT(*) AS c FROM errors").fetchone()["c"]
+        by_status = self.conn.execute(
+            "SELECT scan_status, COUNT(*) AS c FROM media GROUP BY scan_status"
+        ).fetchall()
+        by_type = self.conn.execute(
+            "SELECT media_type, COUNT(*) AS c FROM media GROUP BY media_type"
+        ).fetchall()
+        return {
+            "media_total": media_total,
+            "matches_total": matches_total,
+            "errors_total": errors_total,
+            "by_status": {row["scan_status"]: row["c"] for row in by_status},
+            "by_type": {row["media_type"]: row["c"] for row in by_type},
+        }
+
+    def search_matches(
+        self,
+        *,
+        min_similarity: float | None = None,
+        media_type: str | None = None,
+        path_contains: str | None = None,
+        limit: int = 200,
+    ) -> list[sqlite3.Row]:
+        """Search match rows."""
+        clauses = ["1=1"]
+        params: list[Any] = []
+        if min_similarity is not None:
+            clauses.append("m.similarity >= ?")
+            params.append(min_similarity)
+        if media_type:
+            clauses.append("media.media_type = ?")
+            params.append(media_type)
+        if path_contains:
+            clauses.append("media.path LIKE ?")
+            params.append(f"%{path_contains}%")
+        params.append(limit)
+        return self.conn.execute(
+            f"""
+            SELECT m.*, media.path, media.media_type, media.modified_time, media.size,
+                media.duration
+            FROM matches m
+            JOIN media ON media.id = m.media_id
+            WHERE {' AND '.join(clauses)}
+            ORDER BY m.similarity DESC
+            LIMIT ?
+            """,
+            params,
+        ).fetchall()
+
+    def duplicate_groups(self) -> list[sqlite3.Row]:
+        """Return duplicate groups by SHA256 hash."""
+        return self.conn.execute(
+            """
+            SELECT hash, COUNT(*) AS count, GROUP_CONCAT(path, char(10)) AS paths
+            FROM media
+            WHERE hash IS NOT NULL
+            GROUP BY hash
+            HAVING COUNT(*) > 1
+            ORDER BY count DESC
+            """
+        ).fetchall()
+
+    def verify_integrity(self) -> tuple[bool, str]:
+        """Run SQLite integrity check."""
+        row = self.conn.execute("PRAGMA integrity_check").fetchone()
+        message = str(row[0])
+        return message == "ok", message
