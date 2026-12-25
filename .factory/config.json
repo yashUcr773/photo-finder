@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "repo_kind": "existing",
+  "stack": {
+    "languages": [
+      "python"
+    ],
+    "frameworks": [
+      "typer",
+      "fastapi",
+      "pydantic"
+    ],
+    "package_manager": "uv",
+    "test_framework": "pytest"
+  },
+  "commands": {
+    "test": "uv run python -m pytest -q",
+    "test_files": "uv run python -m pytest -q {files}",
+    "lint": "uv run ruff check .",
+    "typecheck": "uv run python -m mypy photos_finder",
+    "coverage": "uv run python -m pytest -q --cov=photos_finder --cov-report=lcov:coverage/lcov.info --cov-report=term"
+  },
+  "tests": {
+    "patterns": [
+      "tests/**",
+      "**/test_*.py",
+      "**/*_test.py"
+    ]
+  },
+  "coverage": {
+    "enforce": true,
+    "format": "lcov",
+    "report": "coverage/lcov.info",
+    "min_total": 80,
+    "min_changed": 80,
+    "baseline_total": 15.54,
+    "baseline_recorded_at": "2026-12-25T17:30:47+00:00",
+    "tolerance": 0.0,
+    "exclude": []
+  },
+  "pipeline": {
+    "default_mode": "full",
+    "max_fix_rounds": 2,
+    "branch_prefix": "cr/",
+    "commit_per_stage": true,
+    "require_clean_tree": true,
+    "command_timeout_sec": 1800
+  },
+  "models": {
+    "mapper": "haiku",
+    "test_designer": "sonnet",
+    "test_writer": "sonnet",
+    "implementer": "sonnet",
+    "critic": "opus",
+    "gate_reviewer": "opus",
+    "scribe": "sonnet",
+    "check_runner": "haiku"
+  },
+  "docs": {
+    "changes_dir": "docs/changes",
+    "decisions_dir": "docs/decisions",
+    "business_rules": "docs/business-rules.md"
+  }
+}
