@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sqlite3
 from collections.abc import Iterable
 from pathlib import Path
@@ -17,11 +18,18 @@ LOGGER = logging.getLogger(__name__)
 
 
 def _exists(path: Path) -> bool:
-    """Return True if path exists; treat unreadable paths as present so nothing is pruned."""
+    """Return False only when the path is definitely gone.
+
+    Any other OSError (for example PermissionError) means present, so nothing is pruned.
+    Uses os.stat directly because Path.exists() differs between Python versions.
+    """
     try:
-        return path.exists()
+        os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
     except OSError:
         return True
+    return True
 
 
 def embedding_to_blob(embedding: np.ndarray) -> bytes:

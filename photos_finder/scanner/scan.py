@@ -12,13 +12,13 @@ from photos_finder.database.db import Database, embedding_from_blob
 from photos_finder.scanner.classifier import is_too_small_for_media
 from photos_finder.scanner.processor import MediaProcessor
 from photos_finder.utils.files import iter_media_files, sha256_file, stat_path
-from photos_finder.vision.face_engine import FaceEngine
+from photos_finder.vision.face_engine import FaceEngine, FaceEngineLike
 from photos_finder.vision.hashing import perceptual_hashes
 
 LOGGER = logging.getLogger(__name__)
 
 
-def default_engine_factory(config: AppConfig) -> FaceEngine:
+def default_engine_factory(config: AppConfig) -> FaceEngineLike:
     """Build the real face engine for a config."""
     return FaceEngine(det_size=config.face_detection.det_size)
 
@@ -28,7 +28,7 @@ def prepare_identity(
     db: Database,
     name: str = "primary",
     *,
-    engine_factory: Callable[[AppConfig], FaceEngine] | None = None,
+    engine_factory: Callable[[AppConfig], FaceEngineLike] | None = None,
 ) -> int:
     """Validate reference images, store copies, and save averaged embedding."""
     engine = (engine_factory or default_engine_factory)(config)
@@ -49,7 +49,7 @@ def run_scan(
     *,
     full_scan: bool = False,
     identity_name: str = "primary",
-    engine_factory: Callable[[AppConfig], FaceEngine] | None = None,
+    engine_factory: Callable[[AppConfig], FaceEngineLike] | None = None,
 ) -> dict[str, int]:
     """Run a streaming scan."""
     config.ensure_output_dirs()
@@ -60,6 +60,7 @@ def run_scan(
         "skipped_too_small": 0,
         "matched": 0,
         "failed": 0,
+        "vanished": 0,
         "pruned": 0,
     }
 
@@ -92,23 +93,17 @@ def run_scan(
             counters["seen"] += 1
             try:
                 meta = stat_path(path, follow_symlinks=True)
+            except (FileNotFoundError, NotADirectoryError) as exc:
+                if path.is_symlink():
+                    # A dangling symlink is a real finding: keep recording it as failed.
+                    _record_stat_failure(db, path, exc)
+                    counters["failed"] += 1
+                else:
+                    LOGGER.warning("Skipping vanished path %s", path)
+                    counters["vanished"] += 1
+                continue
             except OSError as exc:
-                if isinstance(exc, (FileNotFoundError, NotADirectoryError)):
-                    # Vanished path: nothing to record, pruning drops its row.
-                    # Decided from the caught error, no second stat (which can raise).
-                    continue
-                media_id = db.upsert_media(
-                    path=path,
-                    inode=None,
-                    device=None,
-                    size=None,
-                    modified_time=None,
-                    media_type="unknown",
-                    status="failed",
-                    error=str(exc),
-                )
-                db.replace_matches(media_id, [])
-                db.add_error(path, "stat", str(exc))
+                _record_stat_failure(db, path, exc)
                 counters["failed"] += 1
                 continue
 
@@ -194,6 +189,22 @@ def run_scan(
         counters["pruned"], _ = db.prune_missing(config.scan_paths)
 
     return counters
+
+
+def _record_stat_failure(db: Database, path: Path, exc: OSError) -> None:
+    """Store a failed media row and a stat error for a path that could not be stat'ed."""
+    media_id = db.upsert_media(
+        path=path,
+        inode=None,
+        device=None,
+        size=None,
+        modified_time=None,
+        media_type="unknown",
+        status="failed",
+        error=str(exc),
+    )
+    db.replace_matches(media_id, [])
+    db.add_error(path, "stat", str(exc))
 
 
 def internal_ignore_paths(config: AppConfig) -> list[Path]:

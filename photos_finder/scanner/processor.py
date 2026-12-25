@@ -11,7 +11,12 @@ import numpy as np
 
 from photos_finder.config.settings import AppConfig
 from photos_finder.models.media import FaceMatch, ProcessResult
-from photos_finder.vision.face_engine import FaceEngine, create_thumbnail, load_image_bgr
+from photos_finder.vision.face_engine import (
+    FaceEngine,
+    FaceEngineLike,
+    create_thumbnail,
+    load_image_bgr,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -22,7 +27,7 @@ class MediaProcessor:
     def __init__(
         self,
         config: AppConfig,
-        engine: FaceEngine,
+        engine: FaceEngineLike,
         identity_id: int,
         identity_embedding: np.ndarray,
     ) -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import cv2
 import numpy as np
@@ -29,6 +29,28 @@ except Exception:  # pragma: no cover - optional dependency import guard
     FaceAnalysis = None
 
 LOGGER = logging.getLogger(__name__)
+
+
+class FaceEngineLike(Protocol):
+    """The part of a face engine the scanner uses; lets tests inject a fake."""
+
+    def detect(self, image_bgr: np.ndarray) -> list[Any]:
+        """Detect faces in a BGR image."""
+        ...
+
+    def build_identity_embedding(
+        self,
+        reference_dir: Path,
+        store_dir: Path,
+        *,
+        reference_det_sizes: list[int],
+        enhance_reference_images: bool,
+        reference_tile_size: int,
+        reference_tile_overlap: float,
+        reference_extensions: set[str] | None = None,
+    ) -> np.ndarray:
+        """Validate references and average one face embedding per image."""
+        ...
 
 
 class FaceEngine:
