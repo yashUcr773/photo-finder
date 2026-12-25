@@ -9,7 +9,7 @@
   "base_branch": "master",
   "base_sha": "0d8b84708bdda588ab96b391bff767f24c399698",
   "run_dir": ".factory/runs/CR-001-automation-and-end-to-end-test-suite",
-  "stage": "spec_approved",
+  "stage": "tests_written",
   "fix_rounds": 0,
   "locked_tests": {},
   "created_at": "2026-12-25T17:40:28+00:00",
@@ -33,7 +33,12 @@
       "stage": "spec_approved",
       "at": "2026-12-25T18:03:23+00:00",
       "note": ""
+    },
+    {
+      "stage": "tests_written",
+      "at": "2026-12-25T18:32:09+00:00",
+      "note": ""
     }
   ],
-  "updated_at": "2026-12-25T18:03:23+00:00"
+  "updated_at": "2026-12-25T18:32:09+00:00"
 }
