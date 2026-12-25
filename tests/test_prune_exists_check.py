@@ -54,6 +54,7 @@ def test_vanished_error_from_os_stat_prunes_row_matches_and_thumbnails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: OSError
 ) -> None:
     db, root, item = seeded(tmp_path)
+    item.path.unlink()  # gone from disk, not just from os.stat
     with db:
         patch_stat(monkeypatch, item.path, error)
         removed = prune(db, [root])
@@ -61,3 +62,15 @@ def test_vanished_error_from_os_stat_prunes_row_matches_and_thumbnails(
 
     assert removed == [str(thumb) for thumb in item.thumbnails]
     assert not any(thumb.exists() for thumb in item.thumbnails)
+
+
+def test_dangling_symlink_counts_as_present_and_is_kept(tmp_path: Path) -> None:
+    db, root, item = seeded(tmp_path)
+    item.path.unlink()
+    os.symlink(root / "missing-target.jpg", item.path)
+    with db:
+        removed = prune(db, [root])
+        assert rows(db) == (1, 1)
+
+    assert removed == []
+    assert all(thumb.is_file() for thumb in item.thumbnails)

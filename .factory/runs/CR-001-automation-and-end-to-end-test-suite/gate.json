@@ -1,6 +1,6 @@
 {
   "id": "CR-001",
-  "at": "2026-12-25T19:58:36+00:00",
+  "at": "2026-12-25T20:27:33+00:00",
   "pass": true,
   "failed": [],
   "checks": [
@@ -9,7 +9,7 @@
       "status": "pass",
       "command": "uv run python -m pytest -q",
       "exit_code": 0,
-      "output_tail": "........................................................................ [ 33%]\n..........................................s............................. [ 67%]\n.....................................................................    [100%]\n=============================== warnings summary ===============================\ntests/test_reports.py::test_tc31_every_surface_lists_only_processed_media[web]\n  /Users/yashaggarwal/Github/Personal/photos-finder/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n212 passed, 1 skipped, 1 warning in 8.05s\n\nwarning: `VIRTUAL_ENV=/Volumes/Mac Mini SSD/Github/TryStuff/photos-finder/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
+      "output_tail": "........................................................................ [ 32%]\n................................................s....................... [ 65%]\n........................................................................ [ 98%]\n....                                                                     [100%]\n=============================== warnings summary ===============================\ntests/test_reports.py::test_tc31_every_surface_lists_only_processed_media[web]\n  /Users/yashaggarwal/Github/Personal/photos-finder/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n219 passed, 1 skipped, 1 warning in 8.06s\n\nwarning: `VIRTUAL_ENV=/Volumes/Mac Mini SSD/Github/TryStuff/photos-finder/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead"
     },
     {
       "name": "lint",
@@ -30,23 +30,25 @@
       "status": "pass",
       "command": "uv run python -m pytest -q --cov=photos_finder --cov-report=lcov:coverage/lcov.info --cov-report=term",
       "exit_code": 0,
-      "output_tail": "........................................................................ [ 33%]\n..........................................s............................. [ 67%]\n.....................................................................    [100%]\n=============================== warnings summary ===============================\ntests/test_reports.py::test_tc31_every_surface_lists_only_processed_media[web]\n  /Users/yashaggarwal/Github/Personal/photos-finder/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n================================ tests coverage ================================\n______________ coverage: platform darwin, python 3.12.13-final-0 _______________\n\nName                                  Stmts   Miss  Cover\n---------------------------------------------------------\nphotos_finder/__init__.py                 1      0   100%\nphotos_finder/cli/__init__.py             0      0   100%\nphotos_finder/cli/app.py                131      3    98%\nphotos_finder/config/__init__.py          0      0   100%\nphotos_finder/config/settings.py         77      5    94%\nphotos_finder/constants.py                8      0   100%\nphotos_finder/database/__init__.py        0      0   100%\nphotos_finder/database/db.py            130      3    98%\nphotos_finder/database/schema.py          1      0   100%\nphotos_finder/models/__init__.py          0      0   100%\nphotos_finder/models/media.py            23      0   100%\nphotos_finder/reports/__init__.py         0      0   100%\nphotos_finder/reports/generator.py       80      4    95%\nphotos_finder/scanner/__init__.py         0      0   100%\nphotos_finder/scanner/classifier.py      54     13    76%\nphotos_finder/scanner/processor.py       73      4    95%\nphotos_finder/scanner/scan.py            80      1    99%\nphotos_finder/utils/__init__.py           0      0   100%\nphotos_finder/utils/files.py             69     11    84%\nphotos_finder/utils/logging.py           23      0   100%\nphotos_finder/vision/__init__.py          0      0   100%\nphotos_finder/vision/face_engine.py     166      4    98%\nphotos_finder/vision/hashing.py          14      0   100%\nphotos_finder/web/__init__.py             0      0   100%\nphotos_finder/web/app.py                 27      0   100%\n---------------------------------------------------------\nTOTAL                                   957     48    95%\nCoverage LCOV written to file coverage/lcov.info\n212 passed, 1 skipped, 1 warning in 8.99s\n\nwarning: `VIRTUAL_ENV=/Volumes/Mac Mini SSD/Github/TryStuff/photos-finder/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead",
+      "output_tail": "........................................................................ [ 32%]\n................................................s....................... [ 65%]\n........................................................................ [ 98%]\n....                                                                     [100%]\n=============================== warnings summary ===============================\ntests/test_reports.py::test_tc31_every_surface_lists_only_processed_media[web]\n  /Users/yashaggarwal/Github/Personal/photos-finder/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n================================ tests coverage ================================\n______________ coverage: platform darwin, python 3.12.13-final-0 _______________\n\nName                                  Stmts   Miss  Cover\n---------------------------------------------------------\nphotos_finder/__init__.py                 1      0   100%\nphotos_finder/cli/__init__.py             0      0   100%\nphotos_finder/cli/app.py                131      3    98%\nphotos_finder/config/__init__.py          0      0   100%\nphotos_finder/config/settings.py         77      5    94%\nphotos_finder/constants.py                8      0   100%\nphotos_finder/database/__init__.py        0      0   100%\nphotos_finder/database/db.py            147      5    97%\nphotos_finder/database/schema.py          1      0   100%\nphotos_finder/models/__init__.py          0      0   100%\nphotos_finder/models/media.py            23      0   100%\nphotos_finder/reports/__init__.py         0      0   100%\nphotos_finder/reports/generator.py       80      4    95%\nphotos_finder/scanner/__init__.py         0      0   100%\nphotos_finder/scanner/classifier.py      54     13    76%\nphotos_finder/scanner/processor.py       73      4    95%\nphotos_finder/scanner/scan.py            80      1    99%\nphotos_finder/utils/__init__.py           0      0   100%\nphotos_finder/utils/files.py             69     11    84%\nphotos_finder/utils/logging.py           23      0   100%\nphotos_finder/vision/__init__.py          0      0   100%\nphotos_finder/vision/face_engine.py     167      4    98%\nphotos_finder/vision/hashing.py          14      0   100%\nphotos_finder/web/__init__.py             0      0   100%\nphotos_finder/web/app.py                 27      0   100%\n---------------------------------------------------------\nTOTAL                                   975     50    95%\nCoverage LCOV written to file coverage/lcov.info\n219 passed, 1 skipped, 1 warning in 9.09s\n\nwarning: `VIRTUAL_ENV=/Volumes/Mac Mini SSD/Github/TryStuff/photos-finder/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead",
       "total": {
-        "percent": 94.98,
-        "covered": 909,
-        "instrumented": 957
+        "percent": 94.87,
+        "covered": 925,
+        "instrumented": 975
       },
       "changed": {
-        "percent": 97.67,
-        "covered": 84,
-        "instrumented": 86,
+        "percent": 96.15,
+        "covered": 100,
+        "instrumented": 104,
         "files": {
           "photos_finder/database/db.py": {
-            "covered": 47,
-            "instrumented": 49,
+            "covered": 62,
+            "instrumented": 66,
             "uncovered_lines": [
-              253,
-              254
+              258,
+              259,
+              277,
+              278
             ]
           },
           "photos_finder/scanner/processor.py": {
@@ -60,8 +62,8 @@
             "uncovered_lines": []
           },
           "photos_finder/vision/face_engine.py": {
-            "covered": 9,
-            "instrumented": 9,
+            "covered": 10,
+            "instrumented": 10,
             "uncovered_lines": []
           },
           "photos_finder/web/app.py": {

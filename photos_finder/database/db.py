@@ -20,13 +20,14 @@ LOGGER = logging.getLogger(__name__)
 def _exists(path: Path) -> bool:
     """Return False only when the path is definitely gone.
 
+    A dangling symlink still exists on disk, so it counts as present (os.path.lexists).
     Any other OSError (for example PermissionError) means present, so nothing is pruned.
     Uses os.stat directly because Path.exists() differs between Python versions.
     """
     try:
         os.stat(path)
     except (FileNotFoundError, NotADirectoryError):
-        return False
+        return os.path.lexists(path)
     except OSError:
         return True
     return True
@@ -240,18 +241,42 @@ class Database:
         if self.thumbnails_dir is None:
             return
         base = self.thumbnails_dir.resolve()
-        for candidate in {item for item in candidates if item}:
-            referenced = self.conn.execute(
-                "SELECT 1 FROM matches WHERE thumbnail_path = ? LIMIT 1", (candidate,)
-            ).fetchone()
-            if referenced is not None:
-                continue
+        wanted = {item for item in candidates if item}
+        if not wanted:
+            return
+        # Compare by resolved location: the same file can be stored under different spellings
+        # (relative vs absolute output_dir, symlinked prefixes). Thumbnail names are unique, so
+        # only rows ending in the candidate's file name can be the same file; resolve just those.
+        for candidate in wanted:
             try:
                 target = Path(candidate).resolve()
-                if target.is_relative_to(base) and target.is_file():
-                    target.unlink()
+                if not (target.is_relative_to(base) and target.is_file()):
+                    continue
+                if self._thumbnail_referenced(candidate, target):
+                    continue
+                target.unlink()
             except OSError:
                 LOGGER.warning("Could not delete thumbnail %s", candidate)
+
+    def _thumbnail_referenced(self, candidate: str, target: Path) -> bool:
+        """Return True if any match references target, under any path spelling."""
+        name = os.path.basename(candidate)
+        escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        rows = self.conn.execute(
+            "SELECT DISTINCT thumbnail_path FROM matches"
+            " WHERE thumbnail_path = ? OR thumbnail_path LIKE ? ESCAPE '\\'",
+            (candidate, "%" + escaped),
+        ).fetchall()
+        for row in rows:
+            stored = row["thumbnail_path"]
+            if stored == candidate:
+                return True
+            try:
+                if Path(stored).resolve() == target:
+                    return True
+            except OSError:
+                continue
+        return False
 
     def add_error(self, path: Path, stage: str, message: str) -> None:
         """Record an error."""

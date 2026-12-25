@@ -76,7 +76,16 @@ def test_dangling_symlink_is_failed_with_a_stat_error_not_vanished(tmp_path: Pat
     assert counters["failed"] == 1
     assert counters["vanished"] == 0
     assert counters["seen"] == 2
-    # The failed media row is pruned at the end of the scan (its target is gone);
-    # the failure itself stays visible in the counters and the errors table.
+    # The link still exists on disk, so its failed row and stat error persist.
+    assert media_status(env.config, link) == "failed"
+    assert counters["pruned"] == 0
     stages = query(env.config, "SELECT stage FROM errors WHERE path = ?", (str(link),))
     assert [row["stage"] for row in stages] == ["stat"]
+
+    assert env.scan()["pruned"] == 0
+    assert media_status(env.config, link) == "failed"
+
+    link.unlink()
+
+    assert env.scan()["pruned"] == 1
+    assert media_status(env.config, link) is None

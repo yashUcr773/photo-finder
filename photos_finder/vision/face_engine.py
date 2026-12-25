@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import shutil
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 import cv2
 import numpy as np
@@ -31,6 +31,7 @@ except Exception:  # pragma: no cover - optional dependency import guard
 LOGGER = logging.getLogger(__name__)
 
 
+@runtime_checkable
 class FaceEngineLike(Protocol):
     """The part of a face engine the scanner uses; lets tests inject a fake."""
 
