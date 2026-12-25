@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html import escape
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -28,14 +29,15 @@ def create_app(config: AppConfig) -> FastAPI:
             thumb = ""
             if row["thumbnail_path"]:
                 thumb_path = Path(row["thumbnail_path"])
-                thumb = f'<img src="/thumbnails/{thumb_path.name}" alt="thumbnail">'
+                thumb = f'<img src="/thumbnails/{escape(thumb_path.name)}" alt="thumbnail">'
+            path_text = escape(row["path"])
             cards.append(
                 f"""
-                <article class="card" data-path="{row['path'].lower()}" data-type="{row['media_type']}">
+                <article class="card" data-path="{escape(row['path'].lower())}" data-type="{escape(row['media_type'])}">
                   {thumb}
                   <b>{row['similarity']:.4f}</b>
-                  <a href="file://{row['path']}">{Path(row['path']).name}</a>
-                  <small>{row['path']}</small>
+                  <a href="file://{path_text}">{escape(Path(row['path']).name)}</a>
+                  <small>{path_text}</small>
                 </article>
                 """  # noqa: E501 - embedded HTML template
             )

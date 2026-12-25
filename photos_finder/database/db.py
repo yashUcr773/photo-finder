@@ -3,13 +3,25 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from photos_finder.database.schema import SCHEMA
+
+LOGGER = logging.getLogger(__name__)
+
+
+def _exists(path: Path) -> bool:
+    """Return True if path exists; treat unreadable paths as present so nothing is pruned."""
+    try:
+        return path.exists()
+    except OSError:
+        return True
 
 
 def embedding_to_blob(embedding: np.ndarray) -> bytes:
@@ -25,8 +37,9 @@ def embedding_from_blob(blob: bytes) -> np.ndarray:
 class Database:
     """Small SQLite repository with explicit write operations."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, thumbnails_dir: Path | None = None) -> None:
         self.path = path
+        self.thumbnails_dir = thumbnails_dir
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(self.path)
         self.conn.row_factory = sqlite3.Row
@@ -147,7 +160,13 @@ class Database:
         return int(row["id"])
 
     def replace_matches(self, media_id: int, matches: list[dict[str, Any]]) -> None:
-        """Replace matches for a media row."""
+        """Replace matches for a media row and drop thumbnails no longer referenced."""
+        old_thumbnails = [
+            row["thumbnail_path"]
+            for row in self.conn.execute(
+                "SELECT thumbnail_path FROM matches WHERE media_id = ?", (media_id,)
+            ).fetchall()
+        ]
         self.conn.execute("DELETE FROM matches WHERE media_id = ?", (media_id,))
         self.conn.executemany(
             """
@@ -173,6 +192,58 @@ class Database:
             ],
         )
         self.conn.commit()
+        self._delete_unreferenced_thumbnails(old_thumbnails)
+
+    def prune_missing(self, roots: Iterable[Path]) -> tuple[int, list[str]]:
+        """Delete media rows under roots whose files are gone.
+
+        Returns the number of deleted rows and the thumbnail paths their matches used.
+        Matches go with the row (foreign key cascade); unreferenced thumbnails are deleted.
+        """
+        root_list = list(roots)
+        if not root_list:
+            return 0, []
+        doomed: list[int] = []
+        for row in self.conn.execute("SELECT id, path FROM media").fetchall():
+            path = Path(row["path"])
+            if any(path.is_relative_to(root) for root in root_list) and not _exists(path):
+                doomed.append(int(row["id"]))
+        thumbnails: list[str] = []
+        for media_id in doomed:
+            thumbnails.extend(
+                row["thumbnail_path"]
+                for row in self.conn.execute(
+                    "SELECT thumbnail_path FROM matches"
+                    " WHERE media_id = ? AND thumbnail_path IS NOT NULL",
+                    (media_id,),
+                ).fetchall()
+            )
+            self.conn.execute("DELETE FROM media WHERE id = ?", (media_id,))
+        self.conn.commit()
+        self._delete_unreferenced_thumbnails(thumbnails)
+        return len(doomed), thumbnails
+
+    def prune_missing_media(self, roots: Iterable[Path]) -> list[str]:
+        """Delete rows for vanished files under roots; return their thumbnail paths."""
+        return self.prune_missing(roots)[1]
+
+    def _delete_unreferenced_thumbnails(self, candidates: Iterable[str | None]) -> None:
+        """Delete candidate thumbnail files no match references, only inside thumbnails_dir."""
+        if self.thumbnails_dir is None:
+            return
+        base = self.thumbnails_dir.resolve()
+        for candidate in {item for item in candidates if item}:
+            referenced = self.conn.execute(
+                "SELECT 1 FROM matches WHERE thumbnail_path = ? LIMIT 1", (candidate,)
+            ).fetchone()
+            if referenced is not None:
+                continue
+            try:
+                target = Path(candidate).resolve()
+                if target.is_relative_to(base) and target.is_file():
+                    target.unlink()
+            except OSError:
+                LOGGER.warning("Could not delete thumbnail %s", candidate)
 
     def add_error(self, path: Path, stage: str, message: str) -> None:
         """Record an error."""
@@ -218,7 +289,7 @@ class Database:
         limit: int = 200,
     ) -> list[sqlite3.Row]:
         """Search match rows."""
-        clauses = ["1=1"]
+        clauses = ["media.scan_status IN ('processed', 'matched')"]
         params: list[Any] = []
         if min_similarity is not None:
             clauses.append("m.similarity >= ?")

@@ -80,10 +80,14 @@ Derived from the code as it stands (CR-free baseline). Cited paths are relative 
 
 ## Tests
 - Framework: pytest, plain functions with `assert`, no classes (`tests/test_classifier.py`, `tests/test_config.py`, `tests/test_database.py`). Test functions are named `test_<behaviour>` and typed `-> None` in the newer file.
-- Use built-in `tmp_path` for temporary DB/files (`tests/test_database.py`). No `conftest.py`, no fixtures module, no factories, no mocks in the repo yet.
-- `pyproject.toml` sets `testpaths = ["tests"]` and `pythonpath = ["."]`, so imports resolve as `from photos_finder...`.
-- Tests import the pure modules (`classifier`, `config`, `database`); vision/InsightFace code is not covered. Keep new logic in pure functions so it can be tested without models.
-- Build test input inline (e.g. `np.ones(512, dtype=np.float32)`; `Path("/repo/node_modules/...")` strings), not from `reference/` or `outputs/`.
+- `pyproject.toml` sets `testpaths = ["tests"]` and `pythonpath = ["."]`, so imports resolve as `from photos_finder...`. Tests import helpers as `from tests.helpers.<module> import ...`.
+- Offline and deterministic: every test runs with cwd in its own `tmp_path` (autouse `_offline_isolation` in `tests/conftest.py`), a socket guard that allows localhost only, and a model guard that blocks real InsightFace. Never read the repo's `config.yaml`, `outputs/` or `reference/`; build input inline or with the generators.
+- Shared fixtures (`tests/conftest.py`): `make_config_for(**overrides)` and `app_config` (AppConfig with absolute tmp paths), `make_scan_env(images=..., videos=...)` and `scanned_env` (reference, scan root and generated media; `env.scan()` runs `run_scan` through the `engine_factory` seam), `fake_engine_default` (monkeypatches `photos_finder.scanner.scan.default_engine_factory` once so the whole CLI uses the fake), `fake_face_analysis` (fakes the InsightFace boundary), `cli_env` (CliRunner that restores root logging handlers and cwd after each call).
+- `FakeFaceEngine` (`tests/helpers/fake_engine.py`) decodes "faces" from solid colour patches; the colour decides the embedding ("me" matches the reference, "other" does not). Media generators live in `tests/helpers/media.py` (images, MJPG `.avi` videos, tiny/junk files); database seeding in `tests/helpers/db_seed.py`. Fixtures must stay above 256 bytes unless testing the too-small floor.
+- Production seam for tests: pass `engine_factory` to `run_scan`/`prepare_identity`, or patch `scan.default_engine_factory`. Do not add test-only switches to shipped code.
+- Markers (registered in `pyproject.toml`): `realmodel` (real model, only with `PF_REAL_MODEL=1`), `browser` (Playwright Chromium), `e2e` (tests under `tests/e2e/`, browser tests, CLI pipelines). Browser tests are never skipped: without Chromium they fail with the hint `uv run python -m playwright install chromium`.
+- Live web UI browser tests start uvicorn on a free localhost port in a background thread (`tests/helpers/browser.py`); use explicit waits, not sleeps.
+- Coverage: `uv run python -m pytest -q --cov=photos_finder --cov-fail-under=75` (CI enforces 75%).
 
 ## Imports
 - Order enforced by ruff `I` (isort): stdlib, third-party, first-party, separated by blank lines. First-party is `photos_finder`. Use absolute imports.

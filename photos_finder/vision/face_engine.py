@@ -11,6 +11,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
+from photos_finder.constants import IMAGE_EXTENSIONS, RAW_EXTENSIONS
+
 try:
     from pillow_heif import register_heif_opener
 except Exception:  # pragma: no cover - optional dependency import guard
@@ -160,13 +162,23 @@ class FaceEngine:
         enhance_reference_images: bool,
         reference_tile_size: int,
         reference_tile_overlap: float,
+        reference_extensions: set[str] | None = None,
     ) -> np.ndarray:
         """Validate references and average one face embedding per image."""
-        store_dir.mkdir(parents=True, exist_ok=True)
-        embeddings: list[np.ndarray] = []
-        image_paths = sorted(p for p in reference_dir.iterdir() if p.is_file())
+        extensions = reference_extensions or (IMAGE_EXTENSIONS | RAW_EXTENSIONS)
+        image_paths = (
+            sorted(
+                p
+                for p in reference_dir.iterdir()
+                if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in extensions
+            )
+            if reference_dir.is_dir()
+            else []
+        )
         if not image_paths:
             raise ValueError(f"No reference images found in {reference_dir}")
+        store_dir.mkdir(parents=True, exist_ok=True)
+        embeddings: list[np.ndarray] = []
 
         for path in image_paths:
             image = load_image_bgr(path)

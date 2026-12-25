@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from photos_finder.config.settings import AppConfig
@@ -17,9 +18,20 @@ from photos_finder.vision.hashing import perceptual_hashes
 LOGGER = logging.getLogger(__name__)
 
 
-def prepare_identity(config: AppConfig, db: Database, name: str = "primary") -> int:
+def default_engine_factory(config: AppConfig) -> FaceEngine:
+    """Build the real face engine for a config."""
+    return FaceEngine(det_size=config.face_detection.det_size)
+
+
+def prepare_identity(
+    config: AppConfig,
+    db: Database,
+    name: str = "primary",
+    *,
+    engine_factory: Callable[[AppConfig], FaceEngine] | None = None,
+) -> int:
     """Validate reference images, store copies, and save averaged embedding."""
-    engine = FaceEngine(det_size=config.face_detection.det_size)
+    engine = (engine_factory or default_engine_factory)(config)
     embedding = engine.build_identity_embedding(
         config.reference_path,
         config.reference_store_path,
@@ -27,12 +39,17 @@ def prepare_identity(config: AppConfig, db: Database, name: str = "primary") -> 
         enhance_reference_images=config.face_detection.enhance_reference_images,
         reference_tile_size=config.face_detection.reference_tile_size,
         reference_tile_overlap=config.face_detection.reference_tile_overlap,
+        reference_extensions=config.image_extensions | config.raw_extensions,
     )
     return db.upsert_identity(name, config.reference_store_path, embedding)
 
 
 def run_scan(
-    config: AppConfig, *, full_scan: bool = False, identity_name: str = "primary"
+    config: AppConfig,
+    *,
+    full_scan: bool = False,
+    identity_name: str = "primary",
+    engine_factory: Callable[[AppConfig], FaceEngine] | None = None,
 ) -> dict[str, int]:
     """Run a streaming scan."""
     config.ensure_output_dirs()
@@ -43,12 +60,15 @@ def run_scan(
         "skipped_too_small": 0,
         "matched": 0,
         "failed": 0,
+        "pruned": 0,
     }
 
-    with Database(config.database_path) as db:
+    with Database(config.database_path, thumbnails_dir=config.thumbnails_dir) as db:
         identity = db.get_identity(identity_name)
         if identity is None:
-            identity_id = prepare_identity(config, db, identity_name)
+            identity_id = prepare_identity(
+                config, db, identity_name, engine_factory=engine_factory
+            )
             identity = db.get_identity(identity_name)
         else:
             identity_id = int(identity["id"])
@@ -56,7 +76,7 @@ def run_scan(
         if identity is None:
             raise RuntimeError("Identity could not be loaded")
 
-        engine = FaceEngine(det_size=config.face_detection.det_size)
+        engine = (engine_factory or default_engine_factory)(config)
         processor = MediaProcessor(
             config, engine, identity_id, embedding_from_blob(identity["embedding"])
         )
@@ -73,7 +93,11 @@ def run_scan(
             try:
                 meta = stat_path(path, follow_symlinks=True)
             except OSError as exc:
-                db.upsert_media(
+                if isinstance(exc, (FileNotFoundError, NotADirectoryError)):
+                    # Vanished path: nothing to record, pruning drops its row.
+                    # Decided from the caught error, no second stat (which can raise).
+                    continue
+                media_id = db.upsert_media(
                     path=path,
                     inode=None,
                     device=None,
@@ -83,13 +107,14 @@ def run_scan(
                     status="failed",
                     error=str(exc),
                 )
+                db.replace_matches(media_id, [])
                 db.add_error(path, "stat", str(exc))
                 counters["failed"] += 1
                 continue
 
             if is_too_small_for_media(meta.size):
                 media_type = "video" if path.suffix.lower() in config.video_extensions else "image"
-                db.upsert_media(
+                media_id = db.upsert_media(
                     path=path,
                     inode=meta.inode,
                     device=meta.device,
@@ -99,6 +124,7 @@ def run_scan(
                     status="skipped",
                     error="too small to be a valid media file",
                 )
+                db.replace_matches(media_id, [])
                 counters["skipped"] += 1
                 counters["skipped_too_small"] += 1
                 continue
@@ -164,6 +190,8 @@ def run_scan(
             ):
                 db.checkpoint("main", path.parent, path.name)
                 last_checkpoint = time.monotonic()
+
+        counters["pruned"], _ = db.prune_missing(config.scan_paths)
 
     return counters
 
