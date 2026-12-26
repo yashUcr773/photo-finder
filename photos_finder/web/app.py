@@ -21,7 +21,7 @@ from photos_finder.web.paging import RankedItem, order_groups, paginate, parse_p
 from photos_finder.web.render import CardData, render_page
 
 LOCAL_HOST = re.compile(r"^(127\.0\.0\.1|localhost):\d{1,5}$")
-MEDIA_ID = re.compile(r"^\d{1,18}$")
+MEDIA_ID = re.compile(r"[0-9]{1,18}")
 
 RowSignature = tuple[tuple[Any, ...], ...]
 
@@ -131,7 +131,7 @@ def create_app(config: AppConfig) -> FastAPI:
         )
 
     def set_bookmark(media_id: str, on: bool) -> dict[str, bool]:
-        if not MEDIA_ID.match(media_id):
+        if not MEDIA_ID.fullmatch(media_id):
             raise HTTPException(status_code=422, detail="Invalid media id")
         with Database(config.database_path) as db:
             path = db.listed_media_path(int(media_id))
