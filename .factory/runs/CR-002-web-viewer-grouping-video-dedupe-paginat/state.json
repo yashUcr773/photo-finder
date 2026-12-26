@@ -9,9 +9,27 @@
   "base_branch": "cr/001-automation-and-end-to-end-test-suite",
   "base_sha": "ce993f24f22d57bb0dcabe013c09c2094cdbeabc",
   "run_dir": ".factory/runs/CR-002-web-viewer-grouping-video-dedupe-paginat",
-  "stage": "tests_written",
+  "stage": "tests_approved",
   "fix_rounds": 0,
-  "locked_tests": {},
+  "locked_tests": {
+    "tests/conftest.py": "9bd7ab0daaa5f79d20175f97af36099c5fff01ba603e85af5a61cabb98f12b0f",
+    "tests/e2e/test_web_browser.py": "0dc75501623796bf34047e507446ca5ec463a949e794cb16489025e9edca7c64",
+    "tests/helpers/db_seed.py": "79f864644a7cf3fab23e04724a9597392e8fa5f856c8d9aaa5aface5e40f51a5",
+    "tests/helpers/viewer.py": "4d0bf1795b31409507d7e69be046366b4b7a86c4e9e633bb106f5be3c180b633",
+    "tests/helpers/web.py": "c98c2e4f567b6e51ba3c4f40d23bf9ed6b42890d40123aedbd72feeab34c5a4a",
+    "tests/test_cli.py": "85ad288b5f5510e81cda625ac576f2a3bee8d37e7ddc51c85c07be7d65a4dc85",
+    "tests/test_config.py": "02bdce1c82944008e4cbee8927dbb5edaa79c8f99d114402e77eeb5386da4431",
+    "tests/test_database.py": "b84bb2e98d2416cfafe4eb757b6f6bbff8a381695e07a77f9d74e637586ca052",
+    "tests/test_database_lifecycle.py": "a521b28bf47ea3a0e2a920799c550350e615c24a329edd477c53249eb0566a91",
+    "tests/test_database_viewer.py": "6121a9feacaa97a1aac1e3e63154d66c0d67d865a88a65f7942e57d5dc6858d6",
+    "tests/test_report_compat.py": "6be2558d05448edd259263c69780486852532acc723f060224dc5fa3fd349741",
+    "tests/test_web_app.py": "22c9131957ec6b0164172283a8f74d61b286c4e54b9538e9bf914889bac1cc88",
+    "tests/test_web_bookmarks.py": "9f0bfb6cbd29d869a611c72e6493359805e5e4713f405b3e6e0fdb1e96b8526c",
+    "tests/test_web_grouping.py": "0bd7854d98e184e24d7350f93fc85707c3a7db86c6520a4a076505942d01a5fc",
+    "tests/test_web_paging.py": "9405bc0927f4b49cb86978f66536a6eaec40b6fdca3b1908ba5bfafb8851e07b",
+    "tests/test_web_viewer.py": "80b9852d4c417bf78340fd3f10d12b38768459a49e82793bc9ea9635b5587db7",
+    "tests/test_web_viewer_perf.py": "b153febe10a5e848d49aba45d640f9ae54181da7a5755fe4ce45119d1d448286"
+  },
   "created_at": "2026-12-25T21:14:06+00:00",
   "history": [
     {
@@ -38,7 +56,17 @@
       "stage": "tests_written",
       "at": "2026-12-26T00:29:20+00:00",
       "note": ""
+    },
+    {
+      "stage": "tests_written",
+      "at": "2026-12-26T06:25:46+00:00",
+      "note": "locked 17 test files"
+    },
+    {
+      "stage": "tests_approved",
+      "at": "2026-12-26T06:25:46+00:00",
+      "note": ""
     }
   ],
-  "updated_at": "2026-12-26T00:29:20+00:00"
+  "updated_at": "2026-12-26T06:25:46+00:00"
 }
