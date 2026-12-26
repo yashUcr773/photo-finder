@@ -59,3 +59,6 @@ video_sampling:
 checkpoint:
   every_files: 100
   every_seconds: 30
+viewer:
+  # Hamming distance (0-16) within which two photos count as copies of the same picture
+  copy_max_distance: 4

@@ -58,6 +58,12 @@ class FaceDetectionConfig(BaseModel):
     reference_tile_overlap: float = 0.35
 
 
+class ViewerConfig(BaseModel):
+    """Web viewer settings."""
+
+    copy_max_distance: int = Field(default=4, ge=0, le=16)
+
+
 class AppConfig(BaseModel):
     """Application configuration loaded from YAML."""
 
@@ -78,6 +84,7 @@ class AppConfig(BaseModel):
     face_detection: FaceDetectionConfig = Field(default_factory=FaceDetectionConfig)
     video_sampling: VideoSamplingConfig = Field(default_factory=VideoSamplingConfig)
     checkpoint: CheckpointConfig = Field(default_factory=CheckpointConfig)
+    viewer: ViewerConfig = Field(default_factory=ViewerConfig)
 
     @field_validator("image_extensions", "raw_extensions", "video_extensions")
     @classmethod

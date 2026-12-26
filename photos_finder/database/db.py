@@ -16,6 +16,9 @@ from photos_finder.database.schema import SCHEMA
 
 LOGGER = logging.getLogger(__name__)
 
+# Statuses whose matches are listed (BR-002); a fixed SQL fragment, never user input.
+LISTED_STATUSES = "('processed', 'matched')"
+
 
 def _exists(path: Path) -> bool:
     """Return False only when the path is definitely gone.
@@ -366,26 +369,79 @@ class Database:
             params,
         ).fetchall()
 
-    def viewer_items(
-        self,
-        *,
-        q: str = "",
-        media_type: str | None = None,
-        bookmarked_only: bool = False,
-        sort: str = "similarity",
-        limit: int | None = None,
-        offset: int = 0,
-    ) -> tuple[list[sqlite3.Row], int]:
-        """One row per listed media file plus the total (STUB, CR-002)."""
-        raise NotImplementedError("viewer_items is not implemented")
+    def viewer_items(self) -> tuple[list[sqlite3.Row], int]:
+        """Return one row per listed media file with its representative match, and the total.
+
+        A photo uses its highest-similarity match. A video uses its earliest-timestamp match
+        (NULL timestamps last, ties by higher similarity). `similarity` is always the file's
+        best similarity. Rows are ordered by similarity descending, then path.
+        """
+        rows = self.conn.execute(
+            f"""
+            WITH ranked AS (
+                SELECT
+                    m.media_id AS media_id,
+                    m.timestamp AS timestamp,
+                    m.thumbnail_path AS thumbnail_path,
+                    MAX(m.similarity) OVER (PARTITION BY m.media_id) AS similarity,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY m.media_id
+                        ORDER BY
+                            CASE WHEN media.media_type = 'video' AND m.timestamp IS NOT NULL
+                                THEN 0 ELSE 1 END,
+                            CASE WHEN media.media_type = 'video' THEN m.timestamp END,
+                            m.similarity DESC,
+                            m.id
+                    ) AS rank
+                FROM matches m
+                JOIN media ON media.id = m.media_id
+                WHERE media.scan_status IN {LISTED_STATUSES}
+            )
+            SELECT media.id AS media_id, media.path, media.media_type, media.modified_time,
+                media.size, media.hash, media.phash, media.dhash,
+                r.similarity, r.timestamp, r.thumbnail_path,
+                EXISTS(SELECT 1 FROM bookmarks b WHERE b.path = media.path) AS bookmarked
+            FROM ranked r
+            JOIN media ON media.id = r.media_id
+            WHERE r.rank = 1
+            ORDER BY r.similarity DESC, media.path
+            """
+        ).fetchall()
+        return rows, len(rows)
+
+    def listed_media_path(self, media_id: int) -> str | None:
+        """Path of a media row the viewer lists (matched and processed/matched), else None."""
+        row = self.conn.execute(
+            f"""
+            SELECT path FROM media
+            WHERE id = ? AND scan_status IN {LISTED_STATUSES}
+              AND EXISTS (SELECT 1 FROM matches WHERE matches.media_id = media.id)
+            """,
+            (media_id,),
+        ).fetchone()
+        return str(row["path"]) if row else None
 
     def set_bookmark(self, path: str | Path, on: bool) -> None:
-        """Add or remove the bookmark of a path (STUB, CR-002)."""
-        raise NotImplementedError("set_bookmark is not implemented")
+        """Add or remove the bookmark of a path. Repeating a call changes nothing."""
+        if on:
+            self.conn.execute("INSERT OR IGNORE INTO bookmarks (path) VALUES (?)", (str(path),))
+        else:
+            self.conn.execute("DELETE FROM bookmarks WHERE path = ?", (str(path),))
+        self.conn.commit()
 
     def bookmark_count(self) -> int:
-        """Number of bookmarks whose path is currently listed (STUB, CR-002)."""
-        raise NotImplementedError("bookmark_count is not implemented")
+        """Number of bookmarks whose path is currently listed in the viewer."""
+        row = self.conn.execute(
+            f"""
+            SELECT COUNT(*) AS c FROM bookmarks b
+            WHERE EXISTS (
+                SELECT 1 FROM media
+                WHERE media.path = b.path AND media.scan_status IN {LISTED_STATUSES}
+                  AND EXISTS (SELECT 1 FROM matches WHERE matches.media_id = media.id)
+            )
+            """
+        ).fetchone()
+        return int(row["c"])
 
     def duplicate_groups(self) -> list[sqlite3.Row]:
         """Return duplicate groups by SHA256 hash."""
@@ -394,6 +450,7 @@ class Database:
             SELECT hash, COUNT(*) AS count, GROUP_CONCAT(path, char(10)) AS paths
             FROM media
             WHERE hash IS NOT NULL
+              AND scan_status IN ('processed', 'matched')
             GROUP BY hash
             HAVING COUNT(*) > 1
             ORDER BY count DESC

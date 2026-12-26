@@ -13,7 +13,7 @@ Typer CLI
   │       └── InsightFace face engine
   ├── SQLite repository
   ├── report generator
-  └── read-only FastAPI web UI
+  └── FastAPI web UI (paged viewer, bookmark API)
 ```
 
 The scanner checks `(inode, size, modified_time)` for incremental processing. Failed files are retried on later scans and recorded in `errors`.

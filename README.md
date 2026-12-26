@@ -2,7 +2,7 @@
 
 Offline macOS face search for local photos and videos.
 
-This v1 targets macOS on Apple Silicon. It uses InsightFace `buffalo_l`, stores results locally in SQLite, leaves original media untouched, generates thumbnails only for matches, and provides Markdown, HTML, and read-only local web views.
+This v1 targets macOS on Apple Silicon. It uses InsightFace `buffalo_l`, stores results locally in SQLite, leaves original media untouched, generates thumbnails only for matches, and provides Markdown, HTML, and local web views.
 
 ## Install
 
@@ -62,6 +62,21 @@ Open the local web UI at:
 http://127.0.0.1:8765
 ```
 
+The web viewer shows one card per matched file:
+
+- A photo uses its best match. A video uses its first appearance of the face, with the timestamp.
+- Copies of the same photo (identical content, or the same picture at another size or re-save)
+  sit side by side under a "Same photo" label. `viewer.copy_max_distance` in the config
+  (0-16, default 4) sets how close the perceptual hashes must be. Videos group only when
+  byte-identical.
+- Search, type, "Bookmarked only", sort (best match, newest file, path) and page size
+  (10, 20, 50, 100, 200) are kept in the URL, so a page can be bookmarked or shared.
+- The star on each card saves a bookmark by file path in SQLite. Bookmarks survive rescans.
+- The server only accepts changes (bookmarks) from JSON requests sent from its own page on
+  `127.0.0.1` or `localhost`.
+
+The static `results.html` report stays a simple summary with one card per match.
+
 ## Commands
 
 - `uv run photos-finder init-config config.yaml`: write a default YAML config
@@ -77,7 +92,7 @@ http://127.0.0.1:8765
 - `uv run photos-finder duplicates --config config.yaml`: show exact duplicates among matched media with SHA256 hashes
 - `uv run photos-finder reclassify-noise --config config.yaml`: mark known `/Volumes` broad-scan noise as skipped
 - `uv run photos-finder benchmark --config config.yaml`: lightweight IO hashing benchmark
-- `uv run photos-finder web --config config.yaml`: start read-only local web UI
+- `uv run photos-finder web --config config.yaml`: start the local web viewer (paged, grouped, with bookmarks)
 
 ## Data layout
 

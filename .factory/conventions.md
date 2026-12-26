@@ -11,7 +11,7 @@ Derived from the code as it stands (CR-free baseline). Cited paths are relative 
 
 ## Layout and module organization
 - One sub-package per concern, each with an `__init__.py` that is only a docstring (e.g. `photos_finder/database/__init__.py`, `photos_finder/scanner/__init__.py`). Do not add re-exports to them; import from the defining module.
-- Packages: `cli/app.py` (Typer commands), `config/settings.py` (AppConfig), `constants.py` (extension sets, default paths), `database/{db,schema}.py`, `models/media.py` (frozen dataclasses), `reports/generator.py`, `scanner/{scan,processor,classifier}.py`, `utils/{files,logging}.py`, `vision/{face_engine,hashing}.py`, `web/app.py`.
+- Packages: `cli/app.py` (Typer commands), `config/settings.py` (AppConfig), `constants.py` (extension sets, default paths), `database/{db,schema}.py`, `models/media.py` (frozen dataclasses), `reports/generator.py`, `scanner/{scan,processor,classifier}.py`, `utils/{files,logging}.py`, `vision/{face_engine,hashing}.py`, `web/{app,grouping,paging,render}.py` (app: routes, cache and write guard; grouping and paging: pure functions; render: escaped HTML).
 - Orchestration lives in `scanner/scan.py` (`run_scan`, `prepare_identity`); per-file work in `scanner/processor.py` (`MediaProcessor`); pure path/extension rules in `scanner/classifier.py`.
 - Module docstring on every module (one line, e.g. `"""SQLite repository layer."""`). Tests have none.
 - Keep the layering: CLI and web call into `scanner`, `reports`, `database`; `database` and `config` do not import from `cli` or `web`.
@@ -75,7 +75,7 @@ Derived from the code as it stands (CR-free baseline). Cited paths are relative 
 - Images and video frames go through OpenCV/Pillow helpers in `vision/face_engine.py` (`load_image_bgr`, `create_thumbnail`); embeddings go through `FaceEngine.normalize` and `FaceEngine.cosine_similarity`.
 
 ## Web and reports
-- FastAPI app built by a factory `create_app(config)` (`web/app.py`), returning an `FastAPI`; routes are closures defined inside the factory. HTML is built by f-strings, so escape user data with `html.escape` (as `reports/generator.py` does, line ~105). `web/app.py` currently does not escape `path` or `name` in the HTML; treat new HTML output as needing `html.escape`.
+- FastAPI app built by a factory `create_app(config)` (`web/app.py`), returning an `FastAPI`; routes are closures defined inside the factory. HTML is built by f-strings, so escape user data with `html.escape` (as `reports/generator.py` does, line ~105). All HTML is built in `web/render.py` and escapes every interpolated value (BR-004). State-changing routes add `dependencies=[Depends(guard_writes)]` from `web/app.py` (BR-009: JSON content type, local Host, same Origin) and take the id as a string validated by regex.
 - Reports are written to `config.reports_dir` as `results.md` / `results.html` (`reports/generator.py`), by string building with `"\n".join(lines)`.
 
 ## Tests
@@ -95,7 +95,7 @@ Derived from the code as it stands (CR-free baseline). Cited paths are relative 
 - `from typing import Any` where needed; `collections.abc.Iterator` for generators (`utils/files.py`).
 
 ## Style notes and known inconsistencies
-- Ruff and mypy are clean as of setup. Wrap code to 100 columns. Long lines inside embedded HTML/CSS template strings (`web/app.py`, `reports/generator.py`) carry a `# noqa: E501` after the closing `"""`; Typer `Argument`/`Option` defaults are allowed via `extend-immutable-calls` in `pyproject.toml`. Untyped insightface results are typed `Any` (`vision/face_engine.py`).
+- Ruff and mypy are clean as of setup. Wrap code to 100 columns. Long lines inside embedded HTML/CSS template strings (`web/render.py`, `reports/generator.py`) carry a `# noqa: E501` after the closing `"""`; Typer `Argument`/`Option` defaults are allowed via `extend-immutable-calls` in `pyproject.toml`. Untyped insightface results are typed `Any` (`vision/face_engine.py`).
 - `from __future__ import annotations` is missing from `tests/*.py`; keep it out of tests to match.
 - `Database.__enter__` returns the string annotation `"Database"` (`database/db.py`); new code can use the bare name because of the future import.
 - Mixed import ordering exists in `scanner/processor.py` (`logging` before `hashlib`). Ruff `I` would flag it; fix only in lines you touch.

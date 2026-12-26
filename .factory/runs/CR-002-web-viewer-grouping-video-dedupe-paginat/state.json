@@ -9,7 +9,7 @@
   "base_branch": "cr/001-automation-and-end-to-end-test-suite",
   "base_sha": "ce993f24f22d57bb0dcabe013c09c2094cdbeabc",
   "run_dir": ".factory/runs/CR-002-web-viewer-grouping-video-dedupe-paginat",
-  "stage": "tests_approved",
+  "stage": "escalated",
   "fix_rounds": 0,
   "locked_tests": {
     "tests/conftest.py": "9bd7ab0daaa5f79d20175f97af36099c5fff01ba603e85af5a61cabb98f12b0f",
@@ -66,7 +66,12 @@
       "stage": "tests_approved",
       "at": "2026-12-26T06:25:46+00:00",
       "note": ""
+    },
+    {
+      "stage": "escalated",
+      "at": "2026-12-26T06:45:33+00:00",
+      "note": ""
     }
   ],
-  "updated_at": "2026-12-26T06:25:46+00:00"
+  "updated_at": "2026-12-26T06:45:33+00:00"
 }
