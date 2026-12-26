@@ -6,6 +6,8 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+import numpy as np
+
 HASH_FIELDS = ("phash", "dhash")
 
 
@@ -80,14 +82,64 @@ def _chunks(hash_: _Hash, count: int) -> list[tuple[int, int, int]]:
     return out
 
 
+_BLOCK_ROWS = 256
+_M1, _M2, _M4, _H01 = (
+    np.uint64(0x5555555555555555),
+    np.uint64(0x3333333333333333),
+    np.uint64(0x0F0F0F0F0F0F0F0F),
+    np.uint64(0x0101010101010101),
+)
+
+
+def _popcount(values: np.ndarray) -> np.ndarray:
+    """Per-element bit count of a uint64 array."""
+    if hasattr(np, "bitwise_count"):  # numpy >= 2.0
+        return np.bitwise_count(values)  # type: ignore[no-any-return]
+    values = values - ((values >> np.uint64(1)) & _M1)
+    values = (values & _M2) + ((values >> np.uint64(2)) & _M2)
+    values = (values + (values >> np.uint64(4))) & _M4
+    return (values * _H01) >> np.uint64(56)
+
+
+def _close_pairs(
+    rows: list[tuple[int, int]],
+    cols: list[tuple[int, int]],
+    limit: int,
+    triangular: bool,
+) -> list[tuple[int, int]]:
+    """Item index pairs whose hashes differ in at most `limit` bits (blocked XOR + popcount).
+
+    `rows` and `cols` hold (item index, hash value) with values under 64 bits. When
+    `triangular` the two lists are the same and each pair is produced once.
+    """
+    if not rows or not cols:
+        return []
+    row_values = np.array([value for _, value in rows], dtype=np.uint64)
+    col_values = np.array([value for _, value in cols], dtype=np.uint64)
+    found: list[tuple[int, int]] = []
+    for start in range(0, len(rows), _BLOCK_ROWS):
+        stop = min(start + _BLOCK_ROWS, len(rows))
+        offset = start if triangular else 0
+        distances = _popcount(row_values[start:stop, None] ^ col_values[None, offset:])
+        for row, col in zip(*np.nonzero(distances <= limit), strict=True):
+            first = rows[start + int(row)][0]
+            second = cols[offset + int(col)][0]
+            if (triangular and offset + int(col) > start + int(row)) or (
+                not triangular and first != second
+            ):
+                found.append((first, second))
+    return found
+
+
 def build_groups(items: Sequence[Fingerprint], copy_max_distance: int = 4) -> list[list[int]]:
     """Partition the item keys into copy groups. Every key appears in exactly one list.
 
     Items are copies when they share a sha256, or (for photos) when every perceptual hash
     they both have is within `copy_max_distance` bits and they share at least one. Groups
-    are transitive. Candidate pairs come from a multi-index over hash chunks (two hashes
-    within `limit` bits agree on at least one of `limit + 1` disjoint chunks), so the work
-    stays far below all-pairs for real libraries.
+    are transitive. Hashes of 64 bits or fewer (every phash and dhash) find candidates with
+    blocked numpy XOR and popcount over all distinct pairs, whose cost does not depend on the
+    hash values or the limit. Wider hashes use a multi-index over hash chunks (two hashes
+    within `limit` bits agree on at least one of `limit + 1` disjoint chunks).
     """
     count = len(items)
     sets = _UnionFind(count)
@@ -130,18 +182,39 @@ def build_groups(items: Sequence[Fingerprint], copy_max_distance: int = 4) -> li
         else:
             sets.union(seen, index)
 
+    def join(first: int, second: int) -> None:
+        if sets.find(first) != sets.find(second) and compatible(first, second):
+            sets.union(first, second)
+
     chunk_count = copy_max_distance + 1
     for name in HASH_FIELDS:
-        buckets: dict[tuple[int, int, int], list[int]] = defaultdict(list)
+        widths: dict[int, list[int]] = defaultdict(list)
         for index in distinct:
             if name in hashes[index]:
-                for chunk in _chunks(hashes[index][name], chunk_count):
-                    buckets[chunk].append(index)
-        for members in buckets.values():
-            for position, first in enumerate(members):
-                for second in members[position + 1 :]:
-                    if sets.find(first) != sets.find(second) and compatible(first, second):
-                        sets.union(first, second)
+                widths[hashes[index][name].bits].append(index)
+        for bits, members in widths.items():
+            if bits <= 64:
+                # A pair with both perceptual hashes is already found by the first field,
+                # so later fields only need rows that lack an earlier one.
+                earlier = HASH_FIELDS[: HASH_FIELDS.index(name)]
+                rows = [
+                    (index, hashes[index][name].value)
+                    for index in members
+                    if not any(field in hashes[index] for field in earlier)
+                ]
+                cols = [(index, hashes[index][name].value) for index in members]
+                same = len(rows) == len(cols)
+                for first, second in _close_pairs(rows, cols, copy_max_distance, same):
+                    join(first, second)
+                continue
+            buckets: dict[tuple[int, int], list[int]] = defaultdict(list)
+            for index in members:
+                for number, _width, part in _chunks(hashes[index][name], chunk_count):
+                    buckets[(number, part)].append(index)
+            for bucket in buckets.values():
+                for position, first in enumerate(bucket):
+                    for second in bucket[position + 1 :]:
+                        join(first, second)
 
     grouped: dict[int, list[int]] = {}
     for index, item in enumerate(items):

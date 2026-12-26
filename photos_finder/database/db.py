@@ -344,7 +344,7 @@ class Database:
         limit: int = 200,
     ) -> list[sqlite3.Row]:
         """Search match rows."""
-        clauses = ["media.scan_status IN ('processed', 'matched')"]
+        clauses = [f"media.scan_status IN {LISTED_STATUSES}"]
         params: list[Any] = []
         if min_similarity is not None:
             clauses.append("m.similarity >= ?")
@@ -430,7 +430,11 @@ class Database:
         self.conn.commit()
 
     def bookmark_count(self) -> int:
-        """Number of bookmarks whose path is currently listed in the viewer."""
+        """Number of bookmarks whose path is currently listed (matched, processed/matched).
+
+        Database-level count: it cannot know the app's own folders, so the viewer header
+        counts from its own rows instead, after hiding those folders (BR-008).
+        """
         row = self.conn.execute(
             f"""
             SELECT COUNT(*) AS c FROM bookmarks b
@@ -446,11 +450,11 @@ class Database:
     def duplicate_groups(self) -> list[sqlite3.Row]:
         """Return duplicate groups by SHA256 hash."""
         return self.conn.execute(
-            """
+            f"""
             SELECT hash, COUNT(*) AS count, GROUP_CONCAT(path, char(10)) AS paths
             FROM media
             WHERE hash IS NOT NULL
-              AND scan_status IN ('processed', 'matched')
+              AND scan_status IN {LISTED_STATUSES}
             GROUP BY hash
             HAVING COUNT(*) > 1
             ORDER BY count DESC
