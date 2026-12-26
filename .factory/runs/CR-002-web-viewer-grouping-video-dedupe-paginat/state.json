@@ -9,7 +9,7 @@
   "base_branch": "cr/001-automation-and-end-to-end-test-suite",
   "base_sha": "ce993f24f22d57bb0dcabe013c09c2094cdbeabc",
   "run_dir": ".factory/runs/CR-002-web-viewer-grouping-video-dedupe-paginat",
-  "stage": "escalated",
+  "stage": "tests_approved",
   "fix_rounds": 0,
   "locked_tests": {
     "tests/conftest.py": "9bd7ab0daaa5f79d20175f97af36099c5fff01ba603e85af5a61cabb98f12b0f",
@@ -19,7 +19,7 @@
     "tests/helpers/web.py": "c98c2e4f567b6e51ba3c4f40d23bf9ed6b42890d40123aedbd72feeab34c5a4a",
     "tests/test_cli.py": "85ad288b5f5510e81cda625ac576f2a3bee8d37e7ddc51c85c07be7d65a4dc85",
     "tests/test_config.py": "02bdce1c82944008e4cbee8927dbb5edaa79c8f99d114402e77eeb5386da4431",
-    "tests/test_database.py": "b84bb2e98d2416cfafe4eb757b6f6bbff8a381695e07a77f9d74e637586ca052",
+    "tests/test_database.py": "7c6e103e8668ba00d9539c311afabf098185e7b706e3b03a02b2d37d3b227489",
     "tests/test_database_lifecycle.py": "a521b28bf47ea3a0e2a920799c550350e615c24a329edd477c53249eb0566a91",
     "tests/test_database_viewer.py": "6121a9feacaa97a1aac1e3e63154d66c0d67d865a88a65f7942e57d5dc6858d6",
     "tests/test_report_compat.py": "6be2558d05448edd259263c69780486852532acc723f060224dc5fa3fd349741",
@@ -71,7 +71,22 @@
       "stage": "escalated",
       "at": "2026-12-26T06:45:33+00:00",
       "note": ""
+    },
+    {
+      "stage": "tests_written",
+      "at": "2026-12-26T08:13:51+00:00",
+      "note": "targeted fix: TC-76"
+    },
+    {
+      "stage": "tests_written",
+      "at": "2026-12-26T08:20:47+00:00",
+      "note": "locked 17 test files"
+    },
+    {
+      "stage": "tests_approved",
+      "at": "2026-12-26T08:20:47+00:00",
+      "note": "TC-76 fixed"
     }
   ],
-  "updated_at": "2026-12-26T06:45:33+00:00"
+  "updated_at": "2026-12-26T08:20:47+00:00"
 }

@@ -162,7 +162,10 @@ def test_cr2_tc76_failed_and_skipped_rows_never_join_a_duplicate_group(tmp_path:
         assert groups[digest]["count"] == 2
         paths = set(groups[digest]["paths"].split("\n"))
         assert len(paths) == 2
-        assert not any("failed" in p or "skipped" in p for p in paths)
+        assert {Path(p).name for p in paths} == {
+            f"{digest.lower()}_processed.jpg",
+            f"{digest.lower()}_matched.jpg",
+        }
 
 
 @pytest.mark.parametrize("case_id", ["TC-77"])
