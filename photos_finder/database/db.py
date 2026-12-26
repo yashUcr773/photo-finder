@@ -366,6 +366,27 @@ class Database:
             params,
         ).fetchall()
 
+    def viewer_items(
+        self,
+        *,
+        q: str = "",
+        media_type: str | None = None,
+        bookmarked_only: bool = False,
+        sort: str = "similarity",
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> tuple[list[sqlite3.Row], int]:
+        """One row per listed media file plus the total (STUB, CR-002)."""
+        raise NotImplementedError("viewer_items is not implemented")
+
+    def set_bookmark(self, path: str | Path, on: bool) -> None:
+        """Add or remove the bookmark of a path (STUB, CR-002)."""
+        raise NotImplementedError("set_bookmark is not implemented")
+
+    def bookmark_count(self) -> int:
+        """Number of bookmarks whose path is currently listed (STUB, CR-002)."""
+        raise NotImplementedError("bookmark_count is not implemented")
+
     def duplicate_groups(self) -> list[sqlite3.Row]:
         """Return duplicate groups by SHA256 hash."""
         return self.conn.execute(

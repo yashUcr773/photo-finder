@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -193,3 +194,83 @@ def test_tc37_missing_and_null_thumbnails_do_not_break_removal(tmp_path: Path) -
 
         assert match_count(db) == 0
         assert db.verify_integrity() == (True, "ok")
+
+
+LEGACY_SCHEMA = """
+CREATE TABLE identities (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, reference_path TEXT NOT NULL,
+    embedding BLOB NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE media (
+    id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, inode INTEGER, device INTEGER,
+    size INTEGER, modified_time REAL, hash TEXT, phash TEXT, ahash TEXT, dhash TEXT,
+    media_type TEXT NOT NULL, duration REAL, width INTEGER, height INTEGER,
+    scan_status TEXT NOT NULL, error TEXT, scanned_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE matches (
+    id INTEGER PRIMARY KEY, media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+    identity_id INTEGER NOT NULL REFERENCES identities(id) ON DELETE CASCADE,
+    face_index INTEGER NOT NULL, bbox TEXT NOT NULL, embedding BLOB NOT NULL,
+    similarity REAL NOT NULL, timestamp REAL, frame_number INTEGER, thumbnail_path TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+"""
+
+
+def tables(path: Path) -> set[str]:
+    with sqlite3.connect(path) as conn:
+        rows = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+    return {row[0] for row in rows}
+
+
+def test_cr2_tc54_bookmarks_survive_upserts_and_pruning_on_a_pre_cr2_database(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "old.sqlite"
+    root = tmp_path / "photos"
+    photo = root / "gone.jpg"
+    with sqlite3.connect(db_path) as conn:
+        conn.executescript(LEGACY_SCHEMA)
+        conn.execute(
+            "INSERT INTO identities (id, name, reference_path, embedding)"
+            " VALUES (1, 'primary', 'r', x'00')"
+        )
+        conn.execute(
+            "INSERT INTO media (id, path, media_type, scan_status)"
+            " VALUES (1, ?, 'image', 'processed')",
+            (str(photo),),
+        )
+        conn.execute(
+            "INSERT INTO matches (media_id, identity_id, face_index, bbox, embedding, similarity)"
+            " VALUES (1, 1, 0, '[]', x'00', 0.9)"
+        )
+    assert "bookmarks" not in tables(db_path)
+
+    with Database(db_path) as db:
+        assert "bookmarks" in tables(db_path)
+        assert db.conn.execute("SELECT COUNT(*) FROM media").fetchone()[0] == 1
+        assert db.conn.execute("SELECT COUNT(*) FROM matches").fetchone()[0] == 1
+        db.set_bookmark(str(photo), True)
+        db.set_bookmark(str(photo), True)
+        db.set_bookmark(str(root / "absent.jpg"), False)
+        rows = db.conn.execute("SELECT path FROM bookmarks").fetchall()
+        assert [row["path"] for row in rows] == [str(photo)]
+        assert db.bookmark_count() == 1
+        key = [r for r in db.conn.execute("PRAGMA table_info(bookmarks)") if r["pk"] == 1]
+        assert [r["name"] for r in key] == ["path"]
+
+        db.upsert_media(
+            path=photo,
+            inode=1,
+            device=1,
+            size=10,
+            modified_time=2.0,
+            media_type="image",
+            status="processed",
+        )
+        assert db.conn.execute("SELECT COUNT(*) FROM bookmarks").fetchone()[0] == 1
+        prune(db, [root])
+        assert db.conn.execute("SELECT COUNT(*) FROM media").fetchone()[0] == 0
+        assert db.conn.execute("SELECT path FROM bookmarks").fetchall()[0]["path"] == str(photo)
+        assert db.bookmark_count() == 0

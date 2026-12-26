@@ -1,4 +1,7 @@
+from pathlib import Path
+
 import numpy as np
+import pytest
 
 from photos_finder.database.db import Database, embedding_from_blob
 
@@ -105,3 +108,76 @@ def test_tc86_duplicate_groups_stats_errors_checkpoints_and_integrity(tmp_path) 
     assert len(error["message"]) == 4000
     assert checkpoints == 1
     assert integrity == (True, "ok")
+
+
+def add_row(db: Database, path: Path, sha: str | None, status: str) -> None:
+    db.upsert_media(
+        path=path,
+        inode=1,
+        device=1,
+        size=100,
+        modified_time=1.0,
+        media_type="image",
+        status=status,
+        sha256=sha,
+    )
+
+
+def test_cr2_tc75_duplicates_count_only_processed_or_matched_partners(tmp_path: Path) -> None:
+    with Database(tmp_path / "db.sqlite") as db:
+        add_row(db, tmp_path / "a1.jpg", "h1", "processed")
+        add_row(db, tmp_path / "a2.jpg", "h1", "matched")
+        add_row(db, tmp_path / "b1.jpg", "h2", "processed")
+        add_row(db, tmp_path / "b2.jpg", "h2", "failed")
+        add_row(db, tmp_path / "c1.jpg", "h3", "processed")
+        add_row(db, tmp_path / "c2.jpg", "h3", "skipped")
+        add_row(db, tmp_path / "d1.jpg", "h4", "processed")
+        add_row(db, tmp_path / "d2.jpg", "h4", "pending")
+
+        groups = db.duplicate_groups()
+
+    assert [(row["hash"], row["count"]) for row in groups] == [("h1", 2)]
+
+
+def test_cr2_tc76_failed_and_skipped_rows_never_join_a_duplicate_group(tmp_path: Path) -> None:
+    with Database(tmp_path / "db.sqlite") as db:
+        add_row(db, tmp_path / "h1_processed.jpg", "H1", "processed")
+        add_row(db, tmp_path / "h1_matched.jpg", "H1", "matched")
+        add_row(db, tmp_path / "h1_failed.jpg", "H1", "failed")
+        add_row(db, tmp_path / "h2_one.jpg", "H2", "failed")
+        add_row(db, tmp_path / "h2_two.jpg", "H2", "failed")
+        add_row(db, tmp_path / "h3_processed.jpg", "H3", "processed")
+        add_row(db, tmp_path / "h3_matched.jpg", "H3", "matched")
+        add_row(db, tmp_path / "h3_skipped.jpg", "H3", "skipped")
+        add_row(db, tmp_path / "h4_later_failed.jpg", "H4", "processed")
+        add_row(db, tmp_path / "h4_later_failed.jpg", None, "failed")
+        add_row(db, tmp_path / "h4_processed.jpg", "H4", "processed")
+        add_row(db, tmp_path / "h5_one.jpg", None, "processed")
+        add_row(db, tmp_path / "h5_two.jpg", None, "processed")
+
+        groups = {row["hash"]: row for row in db.duplicate_groups()}
+
+    assert set(groups) == {"H1", "H3"}
+    for digest in ("H1", "H3"):
+        assert groups[digest]["count"] == 2
+        paths = set(groups[digest]["paths"].split("\n"))
+        assert len(paths) == 2
+        assert not any("failed" in p or "skipped" in p for p in paths)
+
+
+@pytest.mark.parametrize("case_id", ["TC-77"])
+def test_cr2_tc77_a_processed_and_matched_pair_is_still_reported(
+    case_id: str, tmp_path: Path
+) -> None:
+    with Database(tmp_path / "db.sqlite") as db:
+        add_row(db, tmp_path / "one.jpg", "h1", "processed")
+        add_row(db, tmp_path / "two.jpg", "h1", "matched")
+
+        groups = db.duplicate_groups()
+
+    assert len(groups) == 1
+    assert groups[0]["count"] == 2
+    assert set(groups[0]["paths"].split("\n")) == {
+        str(tmp_path / "one.jpg"),
+        str(tmp_path / "two.jpg"),
+    }

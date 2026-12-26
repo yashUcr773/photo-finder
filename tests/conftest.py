@@ -21,6 +21,7 @@ def pytest_configure(config: pytest.Config) -> None:
         "realmodel: builds a real InsightFace model, runs only with PF_REAL_MODEL=1",
         "browser: drives Chromium through Playwright",
         "e2e: end-to-end test",
+        "perf: viewer speed budgets (AC-29), tune the thresholds when the runner changes",
     ):
         config.addinivalue_line("markers", line)
 

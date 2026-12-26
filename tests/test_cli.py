@@ -7,6 +7,7 @@ from fastapi import FastAPI
 
 from tests.helpers.cli import CliEnv, write_config_file
 from tests.helpers.db_seed import open_db, seed_identity, seed_media
+from tests.helpers.html_tools import squash
 from tests.helpers.media import write_image
 from tests.helpers.scan_env import make_config
 
@@ -92,3 +93,51 @@ def test_tc58b_clean_aborts_when_the_prompt_is_answered_no(tmp_path: Path, cli_e
     assert env.config.output_dir.exists()
     assert env.config.database_path.exists()
     assert env.untouched_outside()
+
+
+def duplicates_db(tmp_path: Path, rows: list[tuple[str, str, str]]) -> Path:
+    config = make_config(tmp_path)
+    with open_db(config) as db:
+        seed_identity(db)
+        for name, sha, status in rows:
+            seed_media(db, tmp_path / name, sha256=sha, status=status)
+    return write_config_file(config, tmp_path / "config.yaml")
+
+
+@pytest.mark.parametrize("partner_status", ["failed", "skipped"])
+def test_cr2_tc78_duplicates_ignores_failed_and_skipped_partners(
+    tmp_path: Path, cli_env: CliEnv, partner_status: str
+) -> None:
+    config_path = duplicates_db(
+        tmp_path,
+        [
+            ("kept_one.jpg", "dup1", "processed"),
+            ("kept_two.jpg", "dup1", "matched"),
+            ("live.jpg", "dup2", "processed"),
+            ("stale.jpg", "dup2", partner_status),
+        ],
+    )
+
+    result = cli_env.run("duplicates", config_path)
+
+    output = squash(result.output)
+    assert result.exit_code == 0, result.output
+    assert squash(str(tmp_path / "kept_one.jpg")) in output
+    assert squash(str(tmp_path / "kept_two.jpg")) in output
+    assert squash("live.jpg") not in output
+    assert squash("stale.jpg") not in output
+    assert output.count("count=") == 1
+
+
+def test_cr2_tc78_duplicates_prints_nothing_when_no_pair_is_eligible(
+    tmp_path: Path, cli_env: CliEnv
+) -> None:
+    config_path = duplicates_db(
+        tmp_path,
+        [("a.jpg", "dup", "processed"), ("b.jpg", "dup", "failed"), ("c.jpg", "dup", "skipped")],
+    )
+
+    result = cli_env.run("duplicates", config_path)
+
+    assert result.exit_code == 0, result.output
+    assert result.output.strip() == ""

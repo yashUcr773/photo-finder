@@ -9,6 +9,7 @@ from photos_finder.config.settings import AppConfig
 from tests.helpers.db_seed import matched_paths, open_db, seed_identity, seed_media
 from tests.helpers.html_tools import parse_page
 from tests.helpers.scan_env import ScanEnv, make_config
+from tests.helpers.viewer import fetch
 from tests.helpers.web import test_client, web_page
 
 SCRIPT_PATH = "/tmp/<script>alert(1)</script>\"'&.jpg"
@@ -120,9 +121,10 @@ def test_tc47_literal_entity_text_and_unicode_are_shown_as_typed(tmp_path: Path)
     assert "onmouseover" not in page.attribute_names()
 
 
-def test_tc48_one_card_per_match(
+def test_tc48_one_card_per_file(
     scanned_env: ScanEnv, make_scan_env: Callable[..., ScanEnv]
 ) -> None:
+    # CR-002 (TC-85): rewrites "one card per match". A file with two faces is one card.
     env = make_scan_env(
         base=scanned_env.base / "two", images={"duo.jpg": ["me", "me"], "one.jpg": "me"}
     )
@@ -133,8 +135,11 @@ def test_tc48_one_card_per_match(
     page = parse_page(web_page(env.config))
 
     assert len(stored) == 3
-    assert sorted(page.card_paths()) == sorted(stored)
     assert matched_paths(env.config) == {str(env.path("duo.jpg")), str(env.path("one.jpg"))}
+    assert len(page.cards()) == 2
+    assert sorted(page.card_paths()) == sorted(
+        {str(env.path("duo.jpg")).lower(), str(env.path("one.jpg")).lower()}
+    )
 
 
 def test_tc49_thumbnail_route_serves_the_file_bytes(tmp_path: Path) -> None:
@@ -197,11 +202,20 @@ def test_tc51_pages_without_matches_render_zero_cards(tmp_path: Path, state: str
     assert parse_page(web_page(config)).cards() == []
 
 
-def test_tc52_a_thousand_matches_are_not_truncated(tmp_path: Path) -> None:
+def test_tc52_a_thousand_matches_are_paged_not_truncated(tmp_path: Path) -> None:
+    # CR-002 (TC-86): rewrites "1000 cards on one page". Paging keeps every file reachable.
     config = make_config(tmp_path)
     with open_db(config) as db:
         seed_identity(db)
         for index in range(1000):
             seed_media(db, Path(f"/seeded/{index:04d}.jpg"), similarity=0.5 + index / 10000)
+    client = test_client(config)
 
-    assert len(parse_page(web_page(config)).cards()) == 1000
+    default = fetch(client)
+    pages = [fetch(client, f"per_page=200&page={number}") for number in range(1, 6)]
+
+    assert len(default.cards) == 50
+    assert (default.total, default.pages) == (1000, 20)
+    assert [len(page.cards) for page in pages] == [200] * 5
+    everything = [path for page in pages for path in page.paths]
+    assert everything == [f"/seeded/{index:04d}.jpg" for index in range(999, -1, -1)]
